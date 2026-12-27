@@ -1,9 +1,11 @@
 import type { Level } from '../levels/testHill';
-import { BALL_RADIUS, STEP, type Vec } from './constants';
+import { BALL_RADIUS, STEP, type Dir, type Vec } from './constants';
+import { DOUBLE_JUMP_ANGLE, POWERUP_RADIUS, type PowerupId, type PowerupSpot } from './powerups';
 import type { Surface } from './surface';
+import { BASE_BALL, type BallStats } from './upgrades';
 import { BallWorld } from './world';
 
-export type GoalLevel = Level & { coins: Vec[]; star: Vec; seconds: number };
+export type GoalLevel = Level & { coins: Vec[]; star: Vec; seconds: number; powerups: PowerupSpot[] };
 export type RunStatus = 'playing' | 'won' | 'lost';
 
 export const COIN_RADIUS = 0.22;
@@ -20,17 +22,43 @@ export class LevelRun {
   readonly world: BallWorld;
   readonly level: GoalLevel;
   readonly taken = new Set<number>();
+  readonly takenPowerups = new Set<number>();
+  /** The one powerup the ball is carrying. */
+  held: PowerupId | null = null;
   status: RunStatus = 'playing';
   private steps = 0;
 
-  constructor(level: GoalLevel, surface: Surface) {
+  constructor(level: GoalLevel, surface: Surface, ball: BallStats = BASE_BALL) {
     this.level = level;
-    this.world = new BallWorld(level, surface);
+    this.world = new BallWorld(level, surface, ball);
     this.world.afterStep = () => this.afterStep();
   }
 
   advance(frameMs: number): void {
     if (this.status === 'playing') this.world.advance(frameMs);
+  }
+
+  /** Uses the held powerup. Returns false, and keeps it, when it would do nothing now. */
+  use(): boolean {
+    if (this.status !== 'playing' || !this.held) return false;
+    const { world } = this;
+    const used = {
+      powerball: () => (world.powerArmed = true),
+      superBounce: () => (world.bounceArmed = true),
+      superSpeed: () => world.burst(),
+      rewind: () => world.rewind(),
+      double: () => world.airJump(DOUBLE_JUMP_ANGLE, world.velocity.x < 0 ? -1 : 1),
+    }[this.held]();
+    if (used) this.held = null;
+    return used;
+  }
+
+  /** The second tap of a double jump: jumps again toward the side that was tapped. */
+  doubleJump(dir: Dir): boolean {
+    if (this.status !== 'playing' || this.held !== 'double') return false;
+    if (!this.world.airJump(DOUBLE_JUMP_ANGLE, dir)) return false;
+    this.held = null;
+    return true;
   }
 
   /** Coins that count. Running out of time loses them. */
@@ -51,6 +79,11 @@ export class LevelRun {
     this.steps++;
     this.level.coins.forEach((coin, i) => {
       if (this.touches(coin, COIN_RADIUS)) this.taken.add(i);
+    });
+    this.level.powerups.forEach((spot, i) => {
+      if (this.takenPowerups.has(i) || !this.touches(spot, POWERUP_RADIUS)) return;
+      this.takenPowerups.add(i);
+      this.held = spot.id;
     });
     if (this.touches(this.level.star, STAR_RADIUS)) this.status = 'won';
     else if (this.secondsLeft <= 1e-9) this.status = 'lost';

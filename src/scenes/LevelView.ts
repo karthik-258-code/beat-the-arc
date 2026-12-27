@@ -1,5 +1,7 @@
 import * as Phaser from 'phaser';
-import { PIXELS_PER_METER as PPM } from '../sim/constants';
+import { PIXELS_PER_METER as PPM, type Vec } from '../sim/constants';
+import { POWERUP_RADIUS } from '../sim/powerups';
+import { POWERUPS } from '../theme/icons';
 import { COIN_RADIUS, STAR_RADIUS, type LevelRun } from '../sim/levelRun';
 
 type Ctx = CanvasRenderingContext2D;
@@ -8,6 +10,7 @@ type Ctx = CanvasRenderingContext2D;
 export class LevelView {
   private readonly blocks: Phaser.GameObjects.Image[] = [];
   private readonly coins: Phaser.GameObjects.Image[];
+  private readonly powerups: Phaser.GameObjects.Image[];
   private readonly star: Phaser.GameObjects.Image;
   private readonly debris: Phaser.GameObjects.Particles.ParticleEmitter;
   private time = 0;
@@ -24,6 +27,12 @@ export class LevelView {
     for (const _ of run.world.blocks) this.blocks.push(scene.add.image(0, 0, 'block').setDisplaySize(PPM, PPM));
     const coinSize = COIN_RADIUS * 2 * PPM;
     this.coins = run.level.coins.map((c) => scene.add.image(c.x * PPM, -c.y * PPM, 'coin').setDisplaySize(coinSize, coinSize));
+    this.powerups = run.level.powerups.map((spot) => {
+      const { color, path } = POWERUPS[spot.id];
+      paint(scene, `powerup-${spot.id}`, 96, (c) => drawPowerup(c, color, path));
+      const size = POWERUP_RADIUS * 2.3 * PPM;
+      return scene.add.image(spot.x * PPM, -spot.y * PPM, `powerup-${spot.id}`).setDisplaySize(size, size);
+    });
     const starSize = STAR_RADIUS * 2.3 * PPM;
     this.star = scene.add.image(run.level.star.x * PPM, -run.level.star.y * PPM, 'star').setDisplaySize(starSize, starSize);
     this.debris = scene.add.particles(0, 0, 'chip', {
@@ -34,7 +43,7 @@ export class LevelView {
 
   update(deltaMs: number): void {
     this.time += deltaMs / 1000;
-    const { world, level, taken } = this.run;
+    const { world, level, taken, takenPowerups } = this.run;
 
     for (const b of world.takeSmashed()) this.debris.explode(10, b.x * PPM, -b.y * PPM);
     const standing = world.blocks;
@@ -44,15 +53,37 @@ export class LevelView {
       if (block) image.setPosition(block.x * PPM, -block.y * PPM).setRotation(-block.angle);
     });
 
-    this.coins.forEach((image, i) => {
+    this.float(this.coins, level.coins, taken, 0.05);
+    this.float(this.powerups, level.powerups, takenPowerups, 0.12);
+    this.star.setRotation(Math.sin(this.time * 1.5) * 0.15);
+  }
+
+  /** Bobs the items still in the level, and lifts away the ones just collected. */
+  private float(images: Phaser.GameObjects.Image[], at: Vec[], taken: Set<number>, reach: number): void {
+    images.forEach((image, i) => {
       if (!image.active) return;
-      image.y = -(level.coins[i].y + Math.sin(this.time * 3 + i) * 0.05) * PPM;
+      image.y = -(at[i].y + Math.sin(this.time * 3 + i) * reach) * PPM;
       if (!taken.has(i)) return;
       image.setActive(false);
       this.scene.tweens.add({ targets: image, y: image.y - 40, alpha: 0, duration: 350, ease: 'Quad.easeOut' });
     });
-    this.star.setRotation(Math.sin(this.time * 1.5) * 0.15);
   }
+}
+
+function drawPowerup(c: Ctx, color: string, path: string): void {
+  c.beginPath();
+  c.arc(0, 0, 42, 0, Math.PI * 2);
+  c.fillStyle = color;
+  c.fill();
+  c.strokeStyle = '#ffffff';
+  c.lineWidth = 7;
+  c.stroke();
+  c.scale(2.2, 2.2);
+  c.translate(-12, -12);
+  c.lineWidth = 2.6;
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  c.stroke(new Path2D(path));
 }
 
 function paint(scene: Phaser.Scene, key: string, size: number, draw: (c: Ctx) => void): void {

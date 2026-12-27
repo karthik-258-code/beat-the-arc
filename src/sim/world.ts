@@ -2,17 +2,14 @@ import { Box, Chain, Circle, Settings, Vec2, World, type Body, type Contact } fr
 import type { Block, Level } from '../levels/testHill';
 import { jumpVelocity } from './aim';
 import {
-  BALL_RADIUS, BASE_JUMP_SPEED, CONTACT_GRACE_MS, GRAVITY, STEP, type Dir, type Vec,
+  BALL_RADIUS, CONTACT_GRACE_MS, GRAVITY, STEP, type Dir, type Vec,
 } from './constants';
+import { MAX_BURST_SPEED, POWERBALL_BOOST, SPEED_BURST, SUPER_BOUNCE } from './powerups';
 import { SURFACES, type Surface } from './surface';
+import { BASE_BALL, type BallStats } from './upgrades';
 
 /** Landings slower than this do not bounce, so the player is not left waiting on tiny hops. */
 Settings.velocityThreshold = 2.5;
-
-/** A block hit at least this fast breaks. The weight upgrade will lower this. */
-const SMASH_SPEED = 4;
-/** Share of its speed the ball keeps for each block it breaks. */
-const SMASH_KEEP = 0.85;
 
 const MAX_STEPS_PER_FRAME = 5;
 const GRACE_STEPS = Math.round(CONTACT_GRACE_MS / 1000 / STEP);
@@ -29,6 +26,10 @@ const MAX_PREVIEW_ROLL_STEPS = 30;
 export class BallWorld {
   jumps = 0;
   resting = false;
+  /** The next jump is a Powerball jump. */
+  powerArmed = false;
+  /** The next landing is a Super bounce. */
+  bounceArmed = false;
   /** Runs after every physics step. */
   afterStep: (() => void) | null = null;
 
@@ -36,6 +37,9 @@ export class BallWorld {
   private readonly ball: Body;
   private readonly level: Level;
   private readonly surface: Surface;
+  private readonly stats: BallStats;
+  /** Where the last jump started, for Rewind. */
+  private jumpedFrom: Vec | null = null;
   private readonly blockBodies = new Set<Body>();
   /** Blocks hit hard enough during the current step. */
   private readonly breaking = new Set<Body>();
@@ -48,8 +52,9 @@ export class BallWorld {
   private lastRest: Vec;
   private previous: Vec;
 
-  constructor(level: Level, surface: Surface = SURFACES.grass) {
+  constructor(level: Level, surface: Surface = SURFACES.grass, stats: BallStats = BASE_BALL) {
     this.level = level;
+    this.stats = stats;
     this.surface = surface;
     const { friction, bounce } = surface;
     this.lastRest = { ...level.spawn };
@@ -69,7 +74,10 @@ export class BallWorld {
     const mass = this.ball.getMass();
     this.ball.setMassData({ mass, center: new Vec2(0, 0), I: (2 / 3) * mass * BALL_RADIUS ** 2 });
     for (const block of level.blocks ?? []) this.addBlock(block, 'dynamic');
-    this.world.on('pre-solve', (contact) => this.checkSmash(contact));
+    this.world.on('pre-solve', (contact) => {
+      this.checkSmash(contact);
+      this.checkSuperBounce(contact);
+    });
   }
 
   get blocks(): Required<Block>[] {
@@ -134,8 +142,35 @@ export class BallWorld {
     if (!this.canJump()) return false;
     // After a fall the ball comes back to where it last jumped from.
     if (this.onGround()) this.lastRest = this.position;
+    this.jumpedFrom = this.lastRest;
     this.launch(angleDeg, dir);
+    this.powerArmed = false;
     this.jumps++;
+    return true;
+  }
+
+  /** Jumps again while flying. It is not counted as a jump. */
+  airJump(angleDeg: number, dir: Dir): boolean {
+    if (this.canJump()) return false;
+    this.launch(angleDeg, dir);
+    return true;
+  }
+
+  /** Puts the ball back where its last jump started. */
+  rewind(): boolean {
+    if (!this.jumpedFrom) return false;
+    this.lastRest = this.jumpedFrom;
+    this.respawn();
+    return true;
+  }
+
+  /** Speeds the ball up the way it is already going. */
+  burst(): boolean {
+    const v = this.ball.getLinearVelocity();
+    const speed = v.length();
+    if (this.resting || speed < 0.5) return false;
+    const grow = Math.max(1, Math.min(MAX_BURST_SPEED, speed + SPEED_BURST) / speed);
+    this.ball.setLinearVelocity(new Vec2(v.x * grow, v.y * grow));
     return true;
   }
 
@@ -144,7 +179,8 @@ export class BallWorld {
    * it leaves the ground. It runs a copy of the real physics, so it cannot drift from it.
    */
   predict(angleDeg: number, dir: Dir): Vec[] {
-    const copy = new BallWorld({ ...this.level, spawn: this.position, blocks: [] }, this.surface);
+    const copy = new BallWorld({ ...this.level, spawn: this.position, blocks: [] }, this.surface, this.stats);
+    copy.powerArmed = this.powerArmed;
     // The path ends where it meets a building, so the copy only needs them to stand still.
     for (const block of this.blocks) copy.addBlock(block, 'static');
     copy.ball.setAngle(this.ball.getAngle());
@@ -166,7 +202,7 @@ export class BallWorld {
   }
 
   private launch(angleDeg: number, dir: Dir): void {
-    const v = jumpVelocity(angleDeg, dir, BASE_JUMP_SPEED);
+    const v = jumpVelocity(angleDeg, dir, this.stats.jumpSpeed * (this.powerArmed ? POWERBALL_BOOST : 1));
     this.wake();
     this.ball.setLinearVelocity(new Vec2(v.x, v.y));
     this.stepsSinceContact = Infinity;
@@ -243,9 +279,21 @@ export class BallWorld {
     const v = this.ball.getLinearVelocity();
     const u = block.getLinearVelocity();
     const hit = Math.abs((v.x - u.x) * normal.x + (v.y - u.y) * normal.y);
-    if (hit < SMASH_SPEED && !this.breaking.has(block)) return;
+    if (hit < this.stats.smashSpeed && !this.breaking.has(block)) return;
     this.breaking.add(block);
     contact.setEnabled(false);
+  }
+
+  private checkSuperBounce(contact: Contact): void {
+    // Scraping off the ground at launch is not a landing.
+    if (!this.bounceArmed || this.stepsSinceJump <= LAUNCH_STEPS || !contact.isEnabled()) return;
+    if (contact.getFixtureA().getBody() !== this.ball && contact.getFixtureB().getBody() !== this.ball) return;
+    const normal = contact.getWorldManifold(null)?.normal;
+    if (!normal) return;
+    const v = this.ball.getLinearVelocity();
+    if (Math.abs(v.x * normal.x + v.y * normal.y) < Settings.velocityThreshold) return;
+    contact.setRestitution(SUPER_BOUNCE);
+    this.bounceArmed = false;
   }
 
   private clearBroken(): void {
@@ -253,7 +301,7 @@ export class BallWorld {
       this.smashed.push(blockOf(body));
       this.removeBlock(body);
       const v = this.ball.getLinearVelocity();
-      this.ball.setLinearVelocity(new Vec2(v.x * SMASH_KEEP, v.y * SMASH_KEEP));
+      this.ball.setLinearVelocity(new Vec2(v.x * this.stats.smashKeep, v.y * this.stats.smashKeep));
     }
     this.breaking.clear();
     for (const body of this.blockBodies) {

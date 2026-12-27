@@ -1,30 +1,23 @@
-import '@fontsource/titan-one/400.css';
-import '@fontsource/baloo-2/600.css';
-import './menu.css';
+import { boardsHtml } from '../flow/boards';
+import { LEVELS } from '../levels';
+import type { Leaderboard } from '../sim/leaderboard';
 import type { Difficulty } from '../sim/preview';
 import { ballById, BALLS, type BallId } from '../theme/balls';
 import { drawBall } from '../theme/drawBall';
+import { icon, UPGRADES } from '../theme/icons';
 import { placeById, PLACES, type PlaceId } from '../theme/places';
 import { Backdrop } from './Backdrop';
 
-export type GameChoice = { ball: BallId; place: PlaceId; difficulty: Difficulty; tutorial: boolean };
+export type GameChoice = { ball: BallId; place: PlaceId; difficulty: Difficulty; tutorial: boolean; level: number };
 type Tab = 'ball' | 'place' | 'upgrades';
 
-const icon = (paths: string) =>
-  `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-
 const TABS: { id: Tab; name: string; icon: string }[] = [
-  { id: 'ball', name: 'Ball', icon: icon('<circle cx="12" cy="12" r="9"/><path d="M4 8c5 3 11 3 16 0M4 16c5-3 11-3 16 0"/>') },
-  { id: 'place', name: 'Place', icon: icon('<path d="M2 20 9 7l5 8 3-5 5 10z"/>') },
-  { id: 'upgrades', name: 'Upgrades', icon: icon('<path d="M12 20V5M5 12l7-7 7 7"/>') },
+  { id: 'ball', name: 'Ball', icon: icon('M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M4 8c5 3 11 3 16 0M4 16c5-3 11-3 16 0') },
+  { id: 'place', name: 'Place', icon: icon('M2 20 9 7l5 8 3-5 5 10z') },
+  { id: 'upgrades', name: 'Upgrades', icon: icon('M12 20V5M5 12l7-7 7 7') },
 ];
 
-const UPGRADES = [
-  { name: 'Power', effect: 'Jump farther', icon: icon('<path d="M13 2 5 14h6l-1 8 9-13h-6z"/>') },
-  { name: 'Weight', effect: 'Smash buildings', icon: icon('<path d="M6 9h12l3 12H3zM9 9a3 3 0 1 1 6 0"/>') },
-  { name: 'Bounce', effect: 'Rebound higher', icon: icon('<path d="M3 5l5 14 4-10 3 10 3-7 3 7"/>') },
-  { name: 'Grip', effect: 'Hold steep slopes', icon: icon('<path d="M3 20 21 8M8 11a4 4 0 1 1 6-4"/>') },
-];
+const UNLOCKED_KEY = 'ball-game.unlocked.v1';
 
 const PATH_HELP: { id: Difficulty; name: string; note: string }[] = [
   { id: 'easy', name: 'Easy', note: 'Full path shown' },
@@ -40,14 +33,15 @@ export class Menu {
   private readonly panel: HTMLElement;
   private readonly dialog: HTMLDialogElement;
   private tab: Tab = 'ball';
-  private choice: GameChoice = { ball: 'red', place: 'grass', difficulty: 'easy', tutorial: false };
+  private choice: GameChoice = { ball: 'red', place: 'grass', difficulty: 'easy', tutorial: false, level: 0 };
+  private unlocked = 1;
 
-  constructor(private readonly onPlay: (choice: GameChoice) => void) {
+  constructor(private readonly board: Leaderboard, private readonly onPlay: (choice: GameChoice) => void) {
     this.root.className = 'menu';
     this.root.innerHTML = `
       <canvas class="menu-scene" aria-hidden="true"></canvas>
       <div class="menu-top">
-        <span class="coins"><i aria-hidden="true"></i><span><b>0</b><span class="sr"> coins</span></span></span>
+        <button type="button" class="board-button">Leaderboard</button>
         <button type="button" class="tutorial-button">Tutorial</button>
       </div>
       <button type="button" class="poke" aria-label="Bounce the ball"></button>
@@ -62,16 +56,26 @@ export class Menu {
         <form method="dialog">
           <h2 id="levels-title">Choose a level</h2>
           <div class="level-list">
-            <button type="button" class="level" aria-pressed="true"><b>1</b></button>
-            ${[2, 3].map((n) => `<button type="button" class="level" disabled aria-label="Level ${n}, locked"><b>${n}</b><span>Locked</span></button>`).join('')}
+            ${LEVELS.map((_, i) => `<button type="button" class="level" data-level="${i}"><b>${i + 1}</b><span></span></button>`).join('')}
           </div>
           <fieldset>
             <legend>Aim help</legend>
             ${PATH_HELP.map((d) => `<label><input type="radio" name="difficulty" value="${d.id}" ${d.id === 'easy' ? 'checked' : ''}><span><b>${d.name}</b>${d.note}</span></label>`).join('')}
           </fieldset>
+          <p class="level-note" aria-live="polite"></p>
           <div class="level-actions">
             <button type="submit" class="back" value="back">Back</button>
             <button type="submit" class="play" value="play" autofocus>Play level 1</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog class="levels board-dialog" aria-labelledby="board-title">
+        <form method="dialog">
+          <h2 id="board-title">Leaderboard</h2>
+          <div class="board-body"></div>
+          <div class="level-actions">
+            <button type="submit" class="back">Back</button>
+            <button type="button" class="back second-screen">Open on second screen</button>
           </div>
         </form>
       </dialog>`;
@@ -85,6 +89,16 @@ export class Menu {
 
     find('.start').addEventListener('click', () => this.chooseLevel());
     find('.tutorial-button').addEventListener('click', () => this.play(true));
+    find('.board-button').addEventListener('click', () => {
+      this.board.reload();
+      find('.board-body').innerHTML = boardsHtml(this.board);
+      find<HTMLDialogElement>('.board-dialog').showModal();
+    });
+    find('.second-screen').addEventListener('click', () => window.open('?board', 'ball-board', 'popup,width=1280,height=720'));
+    find('.level-list').addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-level]');
+      if (button) this.pickLevel(Number(button.dataset.level));
+    });
     find('.poke').addEventListener('click', () => this.backdrop.bounce());
     this.dialog.addEventListener('close', () => {
       if (this.dialog.returnValue === 'play') this.play(false);
@@ -116,6 +130,11 @@ export class Menu {
     const resized = new ResizeObserver(() => this.layout());
     resized.observe(this.root);
     resized.observe(this.shelf);
+    try {
+      this.unlocked = Math.min(LEVELS.length, Math.max(1, Number(localStorage.getItem(UNLOCKED_KEY)) || 1));
+    } catch {
+      // Storage is blocked: start with level 1 open.
+    }
     this.openTab('ball');
     this.applyTheme();
     this.show();
@@ -132,12 +151,34 @@ export class Menu {
     this.backdrop.stop();
   }
 
-  setCoins(coins: number): void {
-    this.root.querySelector('.coins b')!.textContent = String(coins);
+  /** Lets players start from a level that someone has reached on this computer. */
+  unlock(levels: number): void {
+    if (levels <= this.unlocked) return;
+    this.unlocked = Math.min(levels, LEVELS.length);
+    try {
+      localStorage.setItem(UNLOCKED_KEY, String(this.unlocked));
+    } catch {
+      // Storage is blocked: the level stays open until the page closes.
+    }
+  }
+
+  private pickLevel(level: number): void {
+    this.choice.level = level;
+    for (const button of this.dialog.querySelectorAll<HTMLButtonElement>('[data-level]')) {
+      const n = Number(button.dataset.level);
+      const locked = n >= this.unlocked;
+      button.disabled = locked;
+      button.setAttribute('aria-pressed', String(n === level));
+      button.querySelector('span')!.textContent = locked ? 'Locked' : '';
+    }
+    this.dialog.querySelector('.play')!.textContent = `Play level ${level + 1}`;
+    this.dialog.querySelector('.level-note')!.textContent =
+      level === 0 ? 'Play all three levels to get on the leaderboard.' : 'Practice run. Start from level 1 to get on the leaderboard.';
   }
 
   chooseLevel(): void {
     this.dialog.returnValue = '';
+    this.pickLevel(0);
     this.dialog.showModal();
   }
 
@@ -171,8 +212,8 @@ export class Menu {
         ? BALLS.map((b) => `<button type="button" class="card" data-pick="${b.id}"><canvas width="144" height="144"></canvas><span>${b.name}</span></button>`).join('')
         : tab === 'place'
           ? PLACES.map((p) => `<button type="button" class="card place" data-pick="${p.id}" style="--sky:${p.skyTop};--low:${p.skyLow};--hill:${p.hills[1]};--ground:${p.ground};--edge:${p.edge}"><i class="view ${p.id}" aria-hidden="true"></i><span>${p.name}</span></button>`).join('')
-          : UPGRADES.map((u) => `<div class="card upgrade">${u.icon}<b>${u.name}</b><span>${u.effect}</span><span class="pips" role="img" aria-label="Level 0 of 3"><i></i><i></i><i></i></span></div>`).join('') +
-            '<p class="empty">Collect coins in a level to buy upgrades.</p>';
+          : UPGRADES.map((u) => `<div class="card upgrade">${icon(u.path)}<b>${u.name}</b><span>${u.effect}</span><span class="pips" role="img" aria-label="Level 0 of 3"><i></i><i></i><i></i></span></div>`).join('') +
+            '<p class="empty">Buy upgrades with your coins after levels 1 and 2.</p>';
     if (tab === 'ball') {
       this.panel.querySelectorAll('canvas').forEach((canvas, i) => {
         const c = canvas.getContext('2d')!;

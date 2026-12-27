@@ -2,18 +2,18 @@ import * as Phaser from 'phaser';
 import { BallView } from './BallView';
 import { LevelView } from './LevelView';
 import { PlaceView } from './PlaceView';
-import { level1 } from '../levels/level1';
 import { testHill, type Level } from '../levels/testHill';
 import { AimInput, type AimSource } from '../sim/aimInput';
 import { BALL_RADIUS, PIXELS_PER_METER as PPM, type Dir } from '../sim/constants';
 import { dashes, visiblePath, type Difficulty } from '../sim/preview';
 import { Tutorial, type TutorialStep } from '../sim/tutorial';
-import { COIN_VALUE, JUMP_COST, LevelRun } from '../sim/levelRun';
+import { LevelRun, levelScore, type GoalLevel } from '../sim/levelRun';
 import { SURFACES, type Surface } from '../sim/surface';
 import { BallWorld } from '../sim/world';
-import type { GameChoice } from '../menu/Menu';
-import { ballById } from '../theme/balls';
-import { placeById, type PlaceStyle } from '../theme/places';
+import { applyUpgrades, type UpgradeLevels } from '../sim/upgrades';
+import { ballById, type BallId } from '../theme/balls';
+import { icon, POWERUPS } from '../theme/icons';
+import { placeById, type PlaceId, type PlaceStyle } from '../theme/places';
 
 /** At least this much of the world is shown each way, in meters. */
 const VIEW_HEIGHT = 14;
@@ -25,13 +25,28 @@ const LESSONS: Record<TutorialStep, { keys: string; touch: string }> = {
   cancel: { keys: 'Now hold again, then press Esc to cancel', touch: 'Now hold again, then tap a cross to cancel' },
   done: { keys: 'You know everything you need', touch: 'You know everything you need' },
 };
-const STATS = [['coins', 'Coins'], ['jumps', 'Jumps'], ['time', 'Time'], ['score', 'Score']]
+const STATS = [['level', 'Level'], ['coins', 'Coins'], ['jumps', 'Jumps'], ['time', 'Time'], ['score', 'Score']]
   .map(([id, name]) => `<span class="stat-${id}">${name} <b data-stat="${id}"></b></span>`).join('');
 const color = (hex: string) => parseInt(hex.slice(1), 16);
-const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
+/** A press shorter than this is a tap, which uses a held Double jump in the air. */
+const TAP_MS = 250;
+/** Lets the player see the ball reach the star before the result covers it. */
+const FINISH_PAUSE_MS = 700;
+
+export type SceneSetup = {
+  ball: BallId;
+  place: PlaceId;
+  difficulty: Difficulty;
+  /** Null for the tutorial, which has no goal or clock. */
+  level: GoalLevel | null;
+  number: number;
+  upgrades: UpgradeLevels;
+  /** Coins and jumps from earlier levels of this run. */
+  coins: number;
+  jumps: number;
+};
 
 export class PlayScene extends Phaser.Scene {
-  /** Null in the tutorial, which has no goal or clock. */
   private run: LevelRun | null = null;
   private level!: Level;
   private levelView: LevelView | null = null;
@@ -46,8 +61,12 @@ export class PlayScene extends Phaser.Scene {
   private info!: HTMLElement;
   private hint!: HTMLElement;
   private lesson!: HTMLElement;
+  private powerButton!: HTMLButtonElement;
   private finished = false;
-  private choice!: GameChoice;
+  private pressed: { at: number; dir: Dir; inAir: boolean } | null = null;
+  /** Why a powerup could not be used, shown for a moment. */
+  private notice: { text: string; until: number } | null = null;
+  private setup!: SceneSetup;
   private place!: PlaceStyle;
   private surface!: Surface;
   private placeView!: PlaceView;
@@ -57,15 +76,18 @@ export class PlayScene extends Phaser.Scene {
     super('play');
   }
 
-  init(choice: GameChoice): void {
-    this.choice = choice;
-    this.difficulty = choice.difficulty;
-    this.place = placeById(choice.place);
-    this.surface = SURFACES[choice.place];
-    this.tutorial = choice.tutorial ? new Tutorial() : null;
-    this.run = choice.tutorial ? null : new LevelRun(level1, this.surface);
+  init(setup: SceneSetup): void {
+    this.setup = setup;
+    this.difficulty = setup.difficulty;
+    this.place = placeById(setup.place);
+    const { surface, ball } = applyUpgrades(setup.upgrades, SURFACES[setup.place]);
+    this.surface = surface;
+    this.tutorial = setup.level ? null : new Tutorial();
+    this.run = setup.level && new LevelRun(setup.level, surface, ball);
     this.level = this.run?.level ?? testHill;
     this.finished = false;
+    this.pressed = null;
+    this.notice = null;
   }
 
   create(): void {
@@ -76,7 +98,7 @@ export class PlayScene extends Phaser.Scene {
     this.drawTerrain();
 
     this.levelView = this.run && new LevelView(this, this.run);
-    this.ball = new BallView(this, this.level.ground, ballById(this.choice.ball));
+    this.ball = new BallView(this, this.level.ground, ballById(this.setup.ball));
     this.placeView = new PlaceView(this, this.level.ground, this.place, this.surface);
     this.guide = this.add.graphics();
 
@@ -107,62 +129,85 @@ export class PlayScene extends Phaser.Scene {
     const touch = this.hud.hasAttribute('data-touch');
     this.hud.toggleAttribute('data-holding', holding);
     this.hud.toggleAttribute('data-learned', this.tutorial?.step === 'done');
-    setText(this.hint, holding && !touch ? 'Press Esc to cancel' : '');
+    setText(this.hint, this.hintText(holding && !touch));
+    this.showPowerup();
     this.showStats();
     if (this.tutorial) setText(this.lesson, LESSONS[this.tutorial.step][touch ? 'touch' : 'keys']);
   }
 
+  private hintText(canEscape: boolean): string {
+    if (canEscape) return 'Press Esc to cancel';
+    if (this.notice && this.notice.until > performance.now()) return this.notice.text;
+    if (this.sim.powerArmed) return 'Powerball ready for your next jump';
+    if (this.sim.bounceArmed) return 'Super bounce ready for your next landing';
+    return '';
+  }
+
   private showStats(): void {
-    const { run } = this;
+    const { run, setup } = this;
     if (!run) {
       setText(this.info, `Jumps ${this.sim.jumps}`);
       return;
     }
-    const stats = { coins: run.coins, jumps: this.sim.jumps, time: Math.ceil(run.secondsLeft), score: run.score };
+    const coins = setup.coins + run.coins;
+    const jumps = setup.jumps + this.sim.jumps;
+    const stats = { level: setup.number, coins, jumps, time: Math.ceil(run.secondsLeft), score: levelScore(coins, jumps) };
     for (const [name, value] of Object.entries(stats)) {
       setText(this.info.querySelector(`[data-stat=${name}]`)!, String(value));
     }
     this.info.toggleAttribute('data-hurry', run.secondsLeft <= 10);
   }
 
+  private showPowerup(): void {
+    const held = (!this.finished && this.run?.held) || null;
+    if ((this.powerButton.dataset.id ?? null) === held) return;
+    this.powerButton.hidden = held === null;
+    if (held === null) {
+      delete this.powerButton.dataset.id;
+      return;
+    }
+    const { name, color: fill, path } = POWERUPS[held];
+    this.powerButton.dataset.id = held;
+    this.powerButton.style.setProperty('--power', fill);
+    const how = held === 'double' ? ['Space in the air', 'Tap in the air'] : ['Space', 'Tap here'];
+    this.powerButton.innerHTML =
+      `${icon(path)}<span>${name}</span><small class="for-keys">${how[0]}</small><small class="for-touch">${how[1]}</small>`;
+  }
+
+  private usePowerup(): void {
+    const held = this.run?.held;
+    if (!held || this.finished || this.run?.use()) return;
+    this.notice = { text: POWERUPS[held].whyNot, until: performance.now() + 1800 };
+  }
+
   private finish(run: LevelRun): void {
     this.finished = true;
     this.aim.cancel();
-    const won = run.status === 'won';
-    if (won) this.game.events.emit('coins', run.coins);
-    const panel = this.hud.querySelector<HTMLElement>('.hud-result')!;
-    panel.innerHTML = `
-      <h2>${won ? 'Level 1 complete' : 'Time is up'}</h2>
-      ${won ? '' : '<p>You did not reach the star, so the coins from this level are lost.</p>'}
-      <dl>
-        <div><dt>Coins ${run.coins}</dt><dd>${run.coins * COIN_VALUE}</dd></div>
-        <div><dt>Jumps ${this.sim.jumps}</dt><dd>${this.sim.jumps ? `-${this.sim.jumps * JUMP_COST}` : 0}</dd></div>
-        <div class="total"><dt>Score</dt><dd>${run.score}</dd></div>
-      </dl>
-      <div class="hud-result-actions">
-        <button type="button" data-do="menu">Menu</button>
-        <button type="button" data-do="again">Play again</button>
-      </div>`;
-    panel.hidden = false;
-    panel.querySelector('[data-do=menu]')!.addEventListener('click', () => this.game.events.emit('menu'));
-    const again = panel.querySelector<HTMLButtonElement>('[data-do=again]')!;
-    again.addEventListener('click', () => this.scene.restart(this.choice));
-    again.focus();
+    this.time.delayedCall(FINISH_PAUSE_MS, () => this.game.events.emit('level-done', run));
   }
 
   /** The player chose to cancel, unlike losing focus. */
   private cancelJump(): void {
     if (this.aim.waiting || this.aim.current(performance.now()) !== null) this.tutorial?.on('cancel');
+    this.pressed = null;
     this.aim.cancel();
   }
 
   private addInput(): void {
     const start = (source: AimSource, dir: Dir) => {
-      if (!this.finished) this.aim.press(source, dir);
+      if (this.finished) return;
+      this.pressed = { at: performance.now(), dir, inAir: !this.sim.canJump() };
+      this.aim.press(source, dir);
     };
     const finish = (source: AimSource) => {
       const shot = this.aim.release(source, performance.now());
-      if (shot && this.sim.jump(shot.angleDeg, shot.dir)) this.tutorial?.on('jump');
+      const { pressed } = this;
+      this.pressed = null;
+      if (shot) {
+        if (this.sim.jump(shot.angleDeg, shot.dir)) this.tutorial?.on('jump');
+      } else if (pressed?.inAir && performance.now() - pressed.at < TAP_MS) {
+        this.run?.doubleJump(pressed.dir);
+      }
     };
 
     let holdingPointer: number | null = null;
@@ -190,12 +235,11 @@ export class PlayScene extends Phaser.Scene {
         if (heldKey) return;
         heldKey = event.key;
         start('key', event.key === 'ArrowLeft' ? -1 : 1);
-      } else if (['1', '2', '3'].includes(event.key)) {
-        this.difficulty = DIFFICULTIES[Number(event.key) - 1];
+      } else if (event.key === ' ') {
+        event.preventDefault();
+        this.usePowerup();
       } else if (event.key === 'Escape') {
         this.cancelJump();
-      } else if (event.key.toLowerCase() === 'r') {
-        this.scene.restart(this.choice);
       }
     });
     keys.on('keyup', (event: KeyboardEvent) => {
@@ -276,6 +320,11 @@ export class PlayScene extends Phaser.Scene {
       this.guide.lineStyle(1.25, 0xffffff, 0.6);
       this.guide.strokeCircle(this.ball.x, this.ball.y, BALL_RADIUS * PPM * 1.5);
     }
+    const armed = this.sim.powerArmed ? 'powerball' : this.sim.bounceArmed ? 'superBounce' : null;
+    if (armed) {
+      this.guide.lineStyle(3, color(POWERUPS[armed].color));
+      this.guide.strokeCircle(this.ball.x, this.ball.y, BALL_RADIUS * PPM * 1.25);
+    }
     const aim = this.aim.current(performance.now());
     if (!aim) return;
 
@@ -315,13 +364,16 @@ export class PlayScene extends Phaser.Scene {
       <div class="hud-lesson" aria-live="polite"></div>
       <button type="button" class="hud-home">Menu</button>
       <button type="button" class="hud-next">Choose a level</button>
-      <section class="hud-result" aria-label="Result" hidden></section>`;
+      <button type="button" class="hud-power" tabindex="-1" hidden></button>`;
     // Until the first press, guess from the device. After that, follow what the player uses.
     this.hud.toggleAttribute('data-touch', matchMedia('(pointer: coarse)').matches);
     document.body.append(this.hud);
     this.info = this.hud.querySelector('.hud-info')!;
     this.hint = this.hud.querySelector('.hud-hint')!;
     this.lesson = this.hud.querySelector('.hud-lesson')!;
+    this.powerButton = this.hud.querySelector('.hud-power')!;
+    // On press, not click: a second finger must work while the first one is aiming.
+    this.powerButton.addEventListener('pointerdown', () => this.usePowerup());
     this.hud.querySelector('.hud-home')!.addEventListener('click', () => this.game.events.emit('menu'));
     this.hud.querySelector('.hud-next')!.addEventListener('click', () => this.game.events.emit('menu', 'levels'));
   }

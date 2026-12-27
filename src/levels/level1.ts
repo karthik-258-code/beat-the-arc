@@ -4,7 +4,7 @@ import type { GoalLevel } from '../sim/levelRun';
 export const level1: GoalLevel = {
   spawn: { x: 0, y: 0.4 },
   killY: -12,
-  seconds: 45,
+  seconds: 60,
   ground: [
     { x: -8, y: 14 },
     { x: -8, y: 0 },
@@ -39,4 +39,9 @@ export const level1: GoalLevel = {
     { x: 52.5, y: 5 }, { x: 54.2, y: 5.4 }, { x: 56, y: 5 }, // over the gap
   ],
   star: { x: 66, y: 2.6 },
+  powerups: [
+    { id: 'double', x: 13, y: 3.2 },
+    { id: 'powerball', x: 27.5, y: 3.4 },
+    { id: 'superSpeed', x: 40, y: 3.2 },
+  ],
 };

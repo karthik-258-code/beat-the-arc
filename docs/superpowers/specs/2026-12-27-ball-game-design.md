@@ -52,7 +52,7 @@ Each place changes how the ball moves. The dashed path always includes the place
 
 ### Upgrades
 
-Bought with coins between levels. Each has 3 steps. **(proposed)**
+Bought with coins between levels. Each has 3 steps, which cost 2, 3 and 4 coins. **(proposed)**
 
 | Upgrade | Effect |
 |---|---|
@@ -67,7 +67,7 @@ The five powerups came from the owner, who also decided that players collect the
 
 | Powerup | Effect |
 |---|---|
-| Powerball | The next jump has 40% more power |
+| Powerball | The next jump goes about 40% farther |
 | Double jump | Tap once more in the air to jump again |
 | Rewind | Go back to where the last jump started. The jump still counts. |
 | Super bounce | The next landing throws the ball back up at almost full speed |
@@ -75,7 +75,7 @@ The five powerups came from the owner, who also decided that players collect the
 
 - The player collects them during the run by touching them. They float in the level, usually off the easy route.
 - The ball holds one at a time. A new one replaces it. **(proposed)**
-- One button uses it: a button on phones, the space bar on computers. Double jump is used by tapping. **(proposed)**
+- One button uses it: a button on phones, the space bar on computers. Double jump is used by tapping the side to jump toward, or with the space bar. **(proposed)**
 - Using one costs no score. The second jump of a double jump does not count as a jump. **(proposed)**
 - Upgrades last for the whole session. Powerups are used once and are lost when the level ends. **(proposed)**
 - The dashed path includes Powerball. **(proposed)**
@@ -94,9 +94,9 @@ The five powerups came from the owner, who also decided that players collect the
 
 1. Title screen. When idle, the game plays itself to attract people.
 2. Choose Easy, Medium or Hard.
-3. Three levels, at most 45 seconds each, with a 10-second shop after levels 1 and 2. This is 2 minutes 35 seconds at most.
+3. Three levels, at most 60 seconds each, with a 10-second shop after levels 1 and 2. This is 3 minutes 20 seconds at most, which is over the 3-minute limit for this category. How to bring the longest run under 3 minutes is still open.
 4. Score screen: coins, jumps, score and rank. Enter three initials.
-5. Automatic return to the title. Coins, upgrades and score all reset.
+5. Automatic return to the title after 30 seconds without a touch. Coins, upgrades and score all reset.
 
 Levels are fixed and hand-made, so every player gets the same challenge. Level 1 teaches the jump, level 2 adds buildings, and level 3 has the tall peaks.
 
@@ -105,7 +105,8 @@ Levels are fixed and hand-made, so every player gets the same challenge. Level 1
 - Saved on the booth machine. No internet is needed.
 - A separate board for each difficulty.
 - A second browser window shows the board on another monitor and updates live.
-- A staff-only control resets the daily board.
+- Staff reset the boards by holding R for three seconds in the second window, then confirming.
+- Only runs that start from level 1 are ranked. Levels 2 and 3 open for practice once someone on that computer reaches them.
 
 ## Goals
 
@@ -168,9 +169,9 @@ The owner chose Phaser. Physics runs in Planck, which is separate from Phaser's 
 2. Start page. Done; the owner will return to its look later.
 3. Realistic ball movement for the three places. Done; still to be tuned by playing.
 4. Level 1: buildings, coins, star and score. Done.
-5. The five powerups.
-6. Upgrades, shop, and levels 2 and 3.
-7. Session flow, leaderboard and second screen.
+5. The five powerups. Done.
+6. Upgrades, shop, and levels 2 and 3. Done; prices and strengths still to be tuned by playing.
+7. Session flow, leaderboard and second screen. Done.
 8. Art, sound and idle play.
 9. Long-run test, hosting, video and write-ups.
 
