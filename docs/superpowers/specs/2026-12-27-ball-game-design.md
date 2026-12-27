@@ -59,7 +59,7 @@ One big picture at a time, moved with the arrows, a swipe or the jump keys. Four
 | Bowling ball | 9 | | | |
 | Golden ball | 15 | | | |
 
-A level holds 12 or 13 coins, so one good run buys almost anything. Balls differ only in looks. Buying a ball or a stage uses coins but does not lower a score, unlike an upgrade. What is bought stays bought on that computer. **(proposed)**
+A level holds 12 or 13 coins, so one good run buys almost anything. Balls differ only in looks. Buying a ball or a stage uses coins but does not lower a score, unlike an upgrade. What is bought stays bought on that computer.
 
 ### Difficulty
 
