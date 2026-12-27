@@ -47,8 +47,7 @@ test('a new player starts clean', () => {
   p.finishLevel({ won: true, coins: 9, jumps: 1 });
   p.buy('power');
   const fresh = new Player();
-  expect([fresh.coins, fresh.owed, fresh.fresh, fresh.upgrades]).toEqual([0, 0, true, NO_UPGRADES]);
-  expect(p.fresh).toBe(false);
+  expect([fresh.coins, fresh.owed, fresh.upgrades]).toEqual([0, 0, NO_UPGRADES]);
 });
 
 test('each upgrade does its job', () => {

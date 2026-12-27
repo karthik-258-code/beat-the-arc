@@ -1,5 +1,6 @@
 import './flow.css';
 import { LEVELS } from '../levels';
+import type { Ghosts } from '../sim/ghosts';
 import type { Leaderboard, Score } from '../sim/leaderboard';
 import { SCORES_KEY } from '../sim/leaderboard';
 import type { Difficulty } from '../sim/preview';
@@ -29,7 +30,7 @@ export function boardsHtml(board: Leaderboard, level: number, only?: Difficulty,
 }
 
 /** A full window of scores for another monitor. It follows the game window as scores arrive. */
-export function showBoardWindow(board: Leaderboard): void {
+export function showBoardWindow(board: Leaderboard, ghosts: Ghosts): void {
   document.title = 'Leaderboard';
   const page = document.createElement('main');
   page.className = 'board-window';
@@ -61,8 +62,9 @@ export function showBoardWindow(board: Leaderboard): void {
     if (event.key.toLowerCase() !== 'r' || event.repeat || event.ctrlKey || event.metaKey) return;
     clearTimeout(timer);
     timer = window.setTimeout(() => {
-      if (!confirm('Clear every score on every board? This cannot be undone.')) return;
+      if (!confirm('Clear every score on every board, and the runs to beat? This cannot be undone.')) return;
       board.reset();
+      ghosts.clear();
       draw();
     }, RESET_HOLD_MS);
   });

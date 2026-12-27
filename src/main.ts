@@ -4,8 +4,10 @@ import './menu/menu.css';
 import * as Phaser from 'phaser';
 import { showBoardWindow } from './flow/boards';
 import { Flow } from './flow/Flow';
+import proRuns from './levels/proRuns.json';
 import { Menu } from './menu/Menu';
 import { PlayScene } from './scenes/PlayScene';
+import { Ghosts } from './sim/ghosts';
 import { Leaderboard, type StoreLike } from './sim/leaderboard';
 import { Owned } from './sim/owned';
 import { sound } from './sound/Sound';
@@ -17,8 +19,9 @@ const storage: StoreLike = {
   removeItem: (key) => localStorage.removeItem(key),
 };
 const board = new Leaderboard(storage);
+const ghosts = new Ghosts(storage, proRuns);
 
-if (new URLSearchParams(location.search).has('board')) showBoardWindow(board);
+if (new URLSearchParams(location.search).has('board')) showBoardWindow(board, ghosts);
 else startGame();
 
 function startGame(): void {
@@ -34,6 +37,6 @@ function startGame(): void {
 
   sound.listen();
   const menu = new Menu(board, new Owned(storage), (choice) => flow.start(choice));
-  const flow = new Flow(game, menu, board);
+  const flow = new Flow(game, menu, board, ghosts);
   if (import.meta.env.DEV) Object.assign(window, { game, flow, sound });
 }

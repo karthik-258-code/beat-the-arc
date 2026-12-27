@@ -10,7 +10,9 @@ const SHOWN = 10;
 
 const BOARD_NAME = /^[1-9]-(easy|medium|hard)$/;
 const nameOf = (level: number, difficulty: Difficulty) => `${level + 1}-${difficulty}`;
-const better = (a: Score, b: Score) => b.score - a.score || a.jumps - b.jumps || a.seconds - b.seconds;
+type Result = Omit<Score, 'initials'>;
+/** Sorts the better result first. */
+export const better = (a: Result, b: Result) => b.score - a.score || a.jumps - b.jumps || a.seconds - b.seconds;
 
 export function cleanInitials(text: string): string {
   return text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);

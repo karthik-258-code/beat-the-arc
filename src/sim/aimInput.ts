@@ -1,4 +1,4 @@
-import { aimAngle } from './aim';
+import { aimAngle, aimRising } from './aim';
 import type { Dir } from './constants';
 
 export type AimSource = 'pointer' | 'key';
@@ -39,6 +39,11 @@ export class AimInput {
   /** True while a press is held but the ball is not ready yet. */
   get waiting(): boolean {
     return this.held !== null && this.held.since === null;
+  }
+
+  /** True while the line swings up, false on its way down. */
+  rising(now: number): boolean {
+    return this.held?.since == null || aimRising(now - this.held.since);
   }
 
   current(now: number): Aim | null {

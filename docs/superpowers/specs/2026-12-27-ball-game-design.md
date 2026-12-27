@@ -59,7 +59,7 @@ One big picture at a time, moved with the arrows, a swipe or the jump keys. Four
 | Bowling ball | 9 | | | |
 | Golden ball | 15 | | | |
 
-A level holds 12 or 13 coins, so one good run buys almost anything. Balls differ only in looks. Buying a ball or a stage uses coins but does not lower a score, unlike an upgrade. What is bought stays bought on that computer.
+A level holds 12 or 13 coins, so one good run buys almost anything. Balls differ only in looks. Buying a ball or a stage uses coins but does not lower a score, unlike an upgrade. What is bought stays bought until the player leaves.
 
 ### Difficulty
 
@@ -121,9 +121,25 @@ The owner decided that a player plays one level at a time.
 4. At the star, it jumps up, spins and flies into the ball. The score screen follows: coins, jumps, score and rank. Enter three initials.
 5. Choose Next level, Play again or Menu. Nothing starts by itself.
 
-Coins from finished levels go into a wallet. Coins spent on upgrades come off the next winning score. After 45 seconds without a touch, the game returns to the title, and the wallet and upgrades reset for the next player.
+Coins from finished levels go into a wallet. Coins spent on upgrades come off the next winning score. After 45 seconds without a touch, the game returns to the title, and the wallet, upgrades, and bought balls and stages reset for the next player.
 
 Levels are fixed and hand-made, so every player gets the same challenge. Level 1 teaches the jump, level 2 adds buildings, and level 3 has the tall peaks.
+
+### Beat the pro
+
+- A pale ball, the ghost, replays the run to beat beside the player. Its name and score float above it.
+- Each level and difficulty has its own. The first is the computer's run, called Pro: 875 points on level 1, 600 on level 2 and 675 on level 3. It uses no powers or upgrades. `tools/make_pro_runs.mjs` records these runs again after a level or the physics changes.
+- A better run takes its place, by the same rules as the leaderboard, and carries that player's initials. The next player races it.
+- The result screen says how many points the player is ahead or behind.
+- Staff clearing the boards also brings the computer's runs back.
+
+### Release timing
+
+- After a jump, the game says "On target", or how early or late the release was, such as "0.08 s early".
+- On target means the flight collects a coin, a power or the star before its first landing. Otherwise the time is measured to the nearest release that would have.
+- A jump with nothing within 0.3 seconds is not rated.
+- The result screen sums up the run: how many releases were on target, how far off the misses were, and whether they lean early or late.
+- Timing does not change the score.
 
 ### Leaderboard (proposed)
 

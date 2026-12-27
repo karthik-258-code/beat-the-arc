@@ -17,6 +17,9 @@ export function levelScore(coins: number, jumps: number): number {
   return Math.max(0, coins * COIN_VALUE - jumps * JUMP_COST);
 }
 
+/** Physics steps between two points of the track. */
+export const TRACK_STEPS = 6;
+
 /** One attempt at a level: the ball, what it has collected, the clock and the result. */
 export class LevelRun {
   readonly world: BallWorld;
@@ -26,6 +29,8 @@ export class LevelRun {
   /** Powers the ball is carrying, and how many of each. */
   private readonly held = new Map<PowerupId, number>();
   status: RunStatus = 'playing';
+  /** Where the ball was, as x, y, x, y, for the ghost of this run. */
+  readonly track: number[] = [];
   private steps = 0;
 
   constructor(level: GoalLevel, surface: Surface, ball: BallStats = BASE_BALL, starter?: PowerupId) {
@@ -82,6 +87,7 @@ export class LevelRun {
 
   private afterStep(): void {
     if (this.status !== 'playing') return;
+    if (this.steps % TRACK_STEPS === 0) this.mark();
     this.steps++;
     this.level.coins.forEach((coin, i) => {
       if (this.touches(coin, COIN_RADIUS)) this.taken.add(i);
@@ -91,8 +97,26 @@ export class LevelRun {
       this.takenPowerups.add(i);
       this.held.set(spot.id, this.count(spot.id) + 1);
     });
-    if (this.touches(this.level.star, STAR_RADIUS)) this.status = 'won';
-    else if (this.secondsLeft <= 1e-9) this.status = 'lost';
+    if (this.touches(this.level.star, STAR_RADIUS)) {
+      this.status = 'won';
+      this.mark();
+    } else if (this.secondsLeft <= 1e-9) this.status = 'lost';
+  }
+
+  private mark(): void {
+    const { x, y } = this.world.position;
+    this.track.push(Math.round(x * 100) / 100, Math.round(y * 100) / 100);
+  }
+
+  /** A check for whether a flight would collect anything, out of what is there right now. */
+  collector(): (path: Vec[]) => boolean {
+    const { coins, powerups, star } = this.level;
+    const left = [
+      { at: star, reach: BALL_RADIUS + STAR_RADIUS },
+      ...coins.filter((_, i) => !this.taken.has(i)).map((at) => ({ at, reach: BALL_RADIUS + COIN_RADIUS })),
+      ...powerups.filter((_, i) => !this.takenPowerups.has(i)).map((at) => ({ at, reach: BALL_RADIUS + POWERUP_RADIUS })),
+    ];
+    return (path) => path.some((p) => left.some(({ at, reach }) => Math.hypot(p.x - at.x, p.y - at.y) <= reach));
   }
 
   private touches(thing: Vec, radius: number): boolean {

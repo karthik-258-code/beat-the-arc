@@ -10,11 +10,6 @@ export class Player {
   owed = 0;
   readonly upgrades: UpgradeLevels = { ...NO_UPGRADES };
 
-  /** Nothing earned or bought yet. */
-  get fresh(): boolean {
-    return this.coins === 0 && Object.values(this.upgrades).every((step) => step === 0);
-  }
-
   /** Banks the coins and returns the score for this level. */
   finishLevel({ won, coins, jumps }: LevelResult): number {
     if (!won) return 0;

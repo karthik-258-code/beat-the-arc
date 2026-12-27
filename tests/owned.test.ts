@@ -18,6 +18,14 @@ test('the first ball and stage are free, and bought ones stay bought', () => {
   expect(new Owned(store).has(BALLS[1])).toBe(true);
 });
 
+test('the next player starts with the free ones', () => {
+  const store = memory();
+  const owned = new Owned(store);
+  owned.add(BALLS[1].id);
+  owned.clear();
+  expect([owned.has(BALLS[0]), owned.has(BALLS[1]), new Owned(store).has(BALLS[1])]).toEqual([true, false, false]);
+});
+
 test('broken storage starts with the free ones', () => {
   for (const saved of ['nope', '{}', 'null', '[1]']) expect(new Owned(memory(saved)).has(BALLS[1])).toBe(false);
 });

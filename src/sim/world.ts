@@ -188,12 +188,7 @@ export class BallWorld {
    * it leaves the ground. It runs a copy of the real physics, so it cannot drift from it.
    */
   predict(angleDeg: number, dir: Dir): Vec[] {
-    const copy = new BallWorld({ ...this.level, spawn: this.position, blocks: [] }, this.surface, this.stats);
-    copy.powerArmed = this.powerArmed;
-    // The path ends where it meets a building, so the copy only needs them to stand still.
-    for (const block of this.blocks) copy.addBlock(block, 'static');
-    copy.ball.setAngle(this.ball.getAngle());
-    copy.ball.setAngularVelocity(this.ball.getAngularVelocity());
+    const copy = this.freeze();
     copy.launch(angleDeg, dir);
 
     const path = [this.position];
@@ -208,6 +203,16 @@ export class BallWorld {
       if (!airborne && i >= MAX_PREVIEW_ROLL_STEPS) break;
     }
     return path;
+  }
+
+  /** A copy to try jumps from later, whatever the real ball does by then. Its buildings never move. */
+  freeze(): BallWorld {
+    const copy = new BallWorld({ ...this.level, spawn: this.position, blocks: [] }, this.surface, this.stats);
+    copy.powerArmed = this.powerArmed;
+    for (const block of this.blocks) copy.addBlock(block, 'static');
+    copy.ball.setAngle(this.ball.getAngle());
+    copy.ball.setAngularVelocity(this.ball.getAngularVelocity());
+    return copy;
   }
 
   private launch(angleDeg: number, dir: Dir): void {

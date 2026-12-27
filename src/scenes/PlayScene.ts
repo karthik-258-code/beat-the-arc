@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { BallView } from './BallView';
+import { GhostView } from './GhostView';
 import { LevelView, STAR_TAKE_SECONDS } from './LevelView';
 import { PlaceView } from './PlaceView';
 import { Scenery } from './Scenery';
@@ -8,10 +9,12 @@ import { testHill, type Level } from '../levels/testHill';
 import { AutoPlayer, type Plan } from '../sim/autoPlayer';
 import { AimInput, type AimSource } from '../sim/aimInput';
 import { BALL_RADIUS, PIXELS_PER_METER as PPM, type Dir } from '../sim/constants';
+import type { Ghost } from '../sim/ghosts';
 import { dashes, visiblePath, type Difficulty } from '../sim/preview';
 import { Tutorial, type TutorialStep } from '../sim/tutorial';
 import { LevelRun, levelScore, type GoalLevel } from '../sim/levelRun';
 import { SURFACES, type Surface } from '../sim/surface';
+import { rateRelease, timingText, type Timing } from '../sim/timing';
 import { BallWorld } from '../sim/world';
 import { applyUpgrades, type UpgradeLevels } from '../sim/upgrades';
 import { sound } from '../sound/Sound';
@@ -40,6 +43,9 @@ const TAP_MS = 250;
 /** Lets the player see the star fly into the ball before the result covers it. */
 const FINISH_PAUSE_MS = 1500;
 const TIME_UP_PAUSE_MS = 700;
+const TIMING_SHOWN_MS = 1600;
+/** Time in each frame for working out how well a jump was timed. */
+const RATING_BUDGET_MS = 4;
 
 export type SceneSetup = {
   ball: BallId;
@@ -53,6 +59,8 @@ export type SceneSetup = {
   owed: number;
   /** The power this run starts with. */
   power: PowerupId;
+  /** The run to beat, or null when there is no race. */
+  ghost: Ghost | null;
   /** Screen edge for the power buttons. */
   side: Side;
   /** The game plays itself until someone touches it. */
@@ -69,6 +77,10 @@ export class PlayScene extends Phaser.Scene {
   private run: LevelRun | null = null;
   private level!: Level;
   private levelView: LevelView | null = null;
+  private ghostView: GhostView | null = null;
+  /** The last jump, while its timing is being worked out. */
+  private rating: Generator<void, Timing | null> | null = null;
+  private timings: Timing[] = [];
   private sim!: BallWorld;
   private aim!: AimInput;
   private difficulty: Difficulty = 'easy';
@@ -114,6 +126,8 @@ export class PlayScene extends Phaser.Scene {
     this.finished = false;
     this.pressed = null;
     this.notice = null;
+    this.rating = null;
+    this.timings = [];
     this.robot = setup.demo && this.run ? { player: new AutoPlayer(this.run, surface), thinking: null, plan: null } : null;
     this.heard = { coins: 0, powerups: 0, bounceArmed: false, coinAt: 0, coinRow: 0 };
   }
@@ -126,6 +140,7 @@ export class PlayScene extends Phaser.Scene {
     this.drawTerrain();
 
     this.levelView = this.run && new LevelView(this, this.run);
+    this.ghostView = this.setup.ghost && new GhostView(this, this.setup.ghost);
     this.ball = new BallView(this, this.level.ground, ballById(this.setup.ball));
     this.placeView = new PlaceView(this, this.level.ground, this.place, this.surface);
     this.guide = this.add.graphics();
@@ -150,6 +165,8 @@ export class PlayScene extends Phaser.Scene {
     this.playSounds(smashed);
     this.aim.update(performance.now(), { settled: this.sim.settled, canJump: this.sim.canJump() });
     this.letRobotPlay();
+    this.workOutTiming(RATING_BUDGET_MS);
+    if (this.run && !this.finished) this.ghostView?.show(this.run.level.seconds - this.run.secondsLeft);
 
     const p = this.sim.drawPosition;
     this.ball.show(p, this.sim.rotation);
@@ -229,6 +246,29 @@ export class PlayScene extends Phaser.Scene {
     this.aim.press('key', step.value.dir);
   }
 
+  /** Starts rating a release. It has to begin before the jump changes anything. */
+  private rate(angleDeg: number, dir: Dir, rising: boolean): void {
+    this.workOutTiming(Infinity);
+    if (!this.run || !this.sim.canJump()) return;
+    this.rating = rateRelease(this.run, angleDeg, dir, rising);
+    this.workOutTiming(0);
+  }
+
+  /** Works for about this long, and always at least one step. */
+  private workOutTiming(budgetMs: number): void {
+    const start = performance.now();
+    while (this.rating) {
+      const { done, value } = this.rating.next();
+      if (done) {
+        this.rating = null;
+        if (value === null) return;
+        this.timings.push(value);
+        if (!this.finished) this.notice = { text: timingText(value), until: performance.now() + TIMING_SHOWN_MS };
+      }
+      if (performance.now() - start >= budgetMs) return;
+    }
+  }
+
   private jump(angleDeg: number, dir: Dir): boolean {
     if (!this.sim.jump(angleDeg, dir)) return false;
     sound.play('jump', { gain: 0.4 });
@@ -294,6 +334,7 @@ export class PlayScene extends Phaser.Scene {
 
   private finish(run: LevelRun): void {
     this.finished = true;
+    this.workOutTiming(Infinity);
     this.aim.cancel();
     const won = run.status === 'won';
     if (won) {
@@ -303,7 +344,7 @@ export class PlayScene extends Phaser.Scene {
     } else {
       sound.play('lose', { gain: 0.6 });
     }
-    this.time.delayedCall(won ? FINISH_PAUSE_MS : TIME_UP_PAUSE_MS, () => this.game.events.emit('level-done', run));
+    this.time.delayedCall(won ? FINISH_PAUSE_MS : TIME_UP_PAUSE_MS, () => this.game.events.emit('level-done', run, this.timings));
   }
 
   /** The player chose to cancel, unlike losing focus. */
@@ -320,10 +361,13 @@ export class PlayScene extends Phaser.Scene {
       this.aim.press(source, dir);
     };
     const finish = (source: AimSource) => {
-      const shot = this.aim.release(source, performance.now());
+      const now = performance.now();
+      const rising = this.aim.rising(now);
+      const shot = this.aim.release(source, now);
       const { pressed } = this;
       this.pressed = null;
       if (shot) {
+        this.rate(shot.angleDeg, shot.dir, rising);
         if (this.jump(shot.angleDeg, shot.dir)) this.tutorial?.on('jump');
       } else if (pressed?.inAir && performance.now() - pressed.at < TAP_MS) {
         if (this.run?.doubleJump(pressed.dir)) sound.play('jump', { gain: 0.5, rate: 1.2 });

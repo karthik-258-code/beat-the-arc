@@ -249,6 +249,15 @@ export class Menu {
     this.showWallet();
   }
 
+  /** Someone new: nothing earned, bought or chosen from what the last player bought. */
+  newPlayer(player: Player): void {
+    this.owned.clear();
+    for (const tab of ['ball', 'place'] as const) {
+      if (!this.owned.has(REELS[tab].find((item) => item.id === this.choice[tab])!)) Object.assign(this.choice, { [tab]: REELS[tab][0].id });
+    }
+    this.setPlayer(player);
+  }
+
   /** Opens levels up to this many, and keeps them open on this computer. */
   unlock(levels: number): void {
     if (levels <= this.unlocked) return;

@@ -4,8 +4,10 @@ import { LEVELS } from '../levels';
 import type { GameChoice, Menu } from '../menu/Menu';
 import type { SceneSetup } from '../scenes/PlayScene';
 import { cleanInitials, type Leaderboard, type Score } from '../sim/leaderboard';
+import { PRO, type Ghost, type Ghosts } from '../sim/ghosts';
 import { COIN_VALUE, JUMP_COST, type LevelRun } from '../sim/levelRun';
 import { Player } from '../sim/player';
+import { timingSummary, type Timing } from '../sim/timing';
 import { NO_UPGRADES } from '../sim/upgrades';
 import { sound } from '../sound/Sound';
 import { starPic } from '../theme/pictures';
@@ -20,6 +22,15 @@ const DEMO_BALLS = ['red', 'gold', 'basket', 'marble'] as const;
 
 const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 
+const rivalName = ({ name }: Ghost) => (name === PRO ? 'the pro' : name || 'the best run');
+
+function raceText(points: number, rival: Ghost, newBest: boolean): string {
+  const gap = Math.abs(points - rival.score);
+  const who = rivalName(rival);
+  if (newBest) return gap ? `${gap} points ahead. The next player races you.` : 'Same score, but a tidier run. The next player races you.';
+  return gap ? `${gap} points behind ${who}.` : `Same score as ${who}, who used fewer jumps or less time.`;
+}
+
 /** Leads a player from the start page into one level, to its result, and back. */
 export class Flow {
   private player = new Player();
@@ -31,9 +42,12 @@ export class Flow {
   /** The game is playing itself. Counts the levels shown. */
   private demo: number | null = null;
 
-  constructor(private readonly game: Phaser.Game, private readonly menu: Menu, private readonly board: Leaderboard) {
+  constructor(
+    private readonly game: Phaser.Game, private readonly menu: Menu,
+    private readonly board: Leaderboard, private readonly ghosts: Ghosts,
+  ) {
     menu.setPlayer(this.player);
-    game.events.on('level-done', (run: LevelRun) => (this.demo === null ? this.levelDone(run) : this.nextDemo()));
+    game.events.on('level-done', (run: LevelRun, timings: Timing[]) => (this.demo === null ? this.levelDone(run, timings) : this.nextDemo()));
     game.events.on('menu', (open?: string) => this.toMenu(open === 'levels'));
     for (const type of ['pointerdown', 'pointermove', 'keydown']) {
       addEventListener(type, () => (this.lastTouch = performance.now()), true);
@@ -63,6 +77,7 @@ export class Flow {
       upgrades: choice.tutorial ? NO_UPGRADES : { ...this.player.upgrades },
       owed: this.player.owed,
       power: choice.power,
+      ghost: level && this.ghosts.best(choice.level, choice.difficulty),
       side: choice.side,
       demo: false,
     };
@@ -80,10 +95,8 @@ export class Flow {
 
   private checkIdle(): void {
     if (this.levelOn || this.demo !== null || document.hidden || performance.now() - this.lastTouch < IDLE_MS) return;
-    if (!this.player.fresh) {
-      this.player = new Player();
-      this.menu.setPlayer(this.player);
-    }
+    this.player = new Player();
+    this.menu.newPlayer(this.player);
     this.closePanel();
     this.menu.hide();
     this.demo = 0;
@@ -112,14 +125,15 @@ export class Flow {
       upgrades: NO_UPGRADES,
       owed: 0,
       power: 'powerball',
+      ghost: null,
       side: 'left',
       demo: true,
     };
     this.game.scene.start('play', setup);
   }
 
-  private levelDone(run: LevelRun): void {
-    const { player, choice, board } = this;
+  private levelDone(run: LevelRun, timings: Timing[]): void {
+    const { player, choice, board, ghosts } = this;
     this.levelOn = false;
     this.lastTouch = performance.now();
     const won = run.status === 'won';
@@ -132,26 +146,33 @@ export class Flow {
     board.reload();
     const score: Score = { initials: '', score: points, jumps, seconds: run.level.seconds - run.secondsLeft };
     const rank = won ? board.rank(choice.level, choice.difficulty, score) : null;
+    const rival = ghosts.best(choice.level, choice.difficulty);
+    const newBest = won && ghosts.offer(choice.level, choice.difficulty, { ...score, track: run.track });
+    const timing = timingSummary(timings);
+    const timingLine = timing && `<p class="timing">${timing}</p>`;
     const hasNext = choice.level + 1 < this.menu.openLevels;
     const minus = (n: number) => (n ? `-${n}` : '0');
     const panel = this.openPanel(won ? `
-      <h2>${starPic()}Level ${choice.level + 1} complete</h2>
+      <h2>${starPic()}${newBest ? `You beat ${rivalName(rival)}` : `Level ${choice.level + 1} complete`}</h2>
+      <p>${raceText(points, rival, newBest)}</p>
       <dl>
         <div><dt>Coins ${coins}</dt><dd>${coins * COIN_VALUE}</dd></div>
         <div><dt>Jumps ${jumps}</dt><dd>${minus(jumps * JUMP_COST)}</dd></div>
         ${spent ? `<div><dt>Upgrades you bought</dt><dd>-${spent * COIN_VALUE}</dd></div>` : ''}
         <div class="total"><dt>Score</dt><dd>${points}</dd></div>
       </dl>
+      ${timingLine}
       <div class="rank">${rank ? this.initialsForm(rank) : ''}</div>
       ${this.actions(hasNext)}` : `
       <h2>Time is up</h2>
       <p>You did not reach the star, so the coins from this level are lost.</p>
+      ${timingLine}
       ${this.actions(false)}`);
 
     panel.querySelector('[data-do=menu]')!.addEventListener('click', () => this.toMenu());
     panel.querySelector('[data-do=again]')!.addEventListener('click', () => this.start(choice));
     panel.querySelector('[data-do=next]')?.addEventListener('click', () => this.start({ ...choice, level: choice.level + 1 }));
-    if (rank) this.takeInitials(panel, score);
+    if (rank) this.takeInitials(panel, score, newBest);
   }
 
   private actions(next: boolean): string {
@@ -168,7 +189,7 @@ export class Flow {
       <button type="submit" class="go" disabled>Save score</button></div></form>`;
   }
 
-  private takeInitials(panel: HTMLElement, score: Score): void {
+  private takeInitials(panel: HTMLElement, score: Score, newBest: boolean): void {
     const { board, choice } = this;
     const form = panel.querySelector('form')!;
     const input = form.querySelector('input')!;
@@ -182,6 +203,7 @@ export class Flow {
       if (input.value.length !== 3) return;
       const saved = { ...score, initials: input.value };
       board.add(choice.level, choice.difficulty, saved);
+      if (newBest) this.ghosts.sign(choice.level, choice.difficulty, saved.initials);
       const mine = board.top(choice.level, choice.difficulty)
         .find((s) => (Object.keys(saved) as (keyof Score)[]).every((k) => s[k] === saved[k]));
       panel.querySelector('.rank')!.innerHTML = boardsHtml(board, choice.level, choice.difficulty, mine);
