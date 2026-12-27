@@ -10,6 +10,8 @@ import { PlayScene } from './scenes/PlayScene';
 import { Ghosts } from './sim/ghosts';
 import { Leaderboard, type StoreLike } from './sim/leaderboard';
 import { Owned } from './sim/owned';
+import { Progress } from './sim/progress';
+import { LEVELS } from './levels';
 import { sound } from './sound/Sound';
 
 // Reaching for localStorage can itself fail when a browser blocks it, so do it on each use.
@@ -36,8 +38,9 @@ function startGame(): void {
   game.scene.add('play', PlayScene, false);
 
   sound.listen();
-  const menu = new Menu(board, new Owned(storage), (choice) => flow.start(choice), (choice) => flow.party.open(choice));
-  const flow = new Flow(game, menu, board, ghosts);
+  const progress = new Progress(storage, LEVELS.length);
+  const menu = new Menu(board, new Owned(storage), progress, (choice) => flow.start(choice), (choice) => flow.party.open(choice));
+  const flow = new Flow(game, menu, board, ghosts, progress);
   // A link from another player leads straight to their room.
   const code = new URLSearchParams(location.search).get('room');
   if (code) {

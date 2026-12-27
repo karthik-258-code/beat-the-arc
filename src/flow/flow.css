@@ -8,6 +8,8 @@
 .flow-panel h2 { display: flex; align-items: center; gap: 12px; }
 .flow-panel h2 .pic { width: 58px; }
 .flow-panel p { margin: 0 0 12px; }
+.flow-panel .stars { justify-content: start; margin-bottom: 6px; }
+.flow-panel .stars i { width: 44px; }
 .flow-panel button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
 .flow-panel button:focus-visible, .flow-panel input:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
 .flow-panel .go {

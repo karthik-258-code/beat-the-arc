@@ -2,11 +2,13 @@ import './flow.css';
 import type * as Phaser from 'phaser';
 import { LEVELS } from '../levels';
 import type { GameChoice, Menu } from '../menu/Menu';
+import { starsHtml } from '../menu/StoryMap';
 import type { SceneSetup } from '../scenes/PlayScene';
 import { cleanInitials, type Leaderboard, type Score } from '../sim/leaderboard';
 import { PRO, type Ghost, type Ghosts } from '../sim/ghosts';
 import { COIN_VALUE, JUMP_COST, type LevelRun } from '../sim/levelRun';
 import { Player } from '../sim/player';
+import type { Progress } from '../sim/progress';
 import { timingSummary, type Timing } from '../sim/timing';
 import { NO_UPGRADES } from '../sim/upgrades';
 import { sound } from '../sound/Sound';
@@ -46,7 +48,7 @@ export class Flow {
 
   constructor(
     private readonly game: Phaser.Game, private readonly menu: Menu,
-    private readonly board: Leaderboard, private readonly ghosts: Ghosts,
+    private readonly board: Leaderboard, private readonly ghosts: Ghosts, private readonly progress: Progress,
   ) {
     menu.setPlayer(this.player);
     this.party = new PartyFlow(game, { onLevel: () => menu.hide(), onLeave: () => this.toMenu() });
@@ -87,13 +89,13 @@ export class Flow {
     this.game.scene.start('play', setup);
   }
 
-  private toMenu(levels = false): void {
+  private toMenu(map = false): void {
     this.closePanel();
     this.levelOn = false;
     this.demo = null;
     this.game.scene.stop('play');
     this.menu.show();
-    if (levels) this.menu.chooseLevel();
+    if (map) this.menu.showMap();
   }
 
   private checkIdle(): void {
@@ -144,7 +146,7 @@ export class Flow {
     const { jumps } = run.world;
     const spent = player.owed;
     const points = player.finishLevel({ won, coins, jumps });
-    if (won) this.menu.unlock(choice.level + 2);
+    if (won) this.progress.win(choice.level, choice.difficulty);
 
     board.reload();
     const score: Score = { initials: '', score: points, jumps, seconds: run.level.seconds - run.secondsLeft };
@@ -153,10 +155,11 @@ export class Flow {
     const newBest = won && ghosts.offer(choice.level, choice.difficulty, { ...score, track: run.track });
     const timing = timingSummary(timings);
     const timingLine = timing && `<p class="timing">${timing}</p>`;
-    const hasNext = choice.level + 1 < this.menu.openLevels;
+    const hasNext = this.progress.isOpen(choice.level + 1);
     const minus = (n: number) => (n ? `-${n}` : '0');
     const panel = this.openPanel(won ? `
       <h2>${starPic()}${newBest ? `You beat ${rivalName(rival)}` : `Level ${choice.level + 1} complete`}</h2>
+      ${starsHtml(this.progress.stars(choice.level))}
       <p>${raceText(points, rival, newBest)}</p>
       <dl>
         <div><dt>Coins ${coins}</dt><dd>${coins * COIN_VALUE}</dd></div>
@@ -172,7 +175,7 @@ export class Flow {
       ${timingLine}
       ${this.actions(false)}`);
 
-    panel.querySelector('[data-do=menu]')!.addEventListener('click', () => this.toMenu());
+    panel.querySelector('[data-do=map]')!.addEventListener('click', () => this.toMenu(true));
     panel.querySelector('[data-do=again]')!.addEventListener('click', () => this.start(choice));
     panel.querySelector('[data-do=next]')?.addEventListener('click', () => this.start({ ...choice, level: choice.level + 1 }));
     if (rank) this.takeInitials(panel, score, newBest);
@@ -180,7 +183,7 @@ export class Flow {
 
   private actions(next: boolean): string {
     return `<div class="panel-actions">
-      <button type="button" class="quiet" data-do="menu">Menu</button>
+      <button type="button" class="quiet" data-do="map">Map</button>
       <button type="button" class="${next ? 'quiet' : 'go'}" data-do="again">Play again</button>
       ${next ? '<button type="button" class="go" data-do="next">Next level</button>' : ''}
     </div>`;

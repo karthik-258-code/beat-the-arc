@@ -45,7 +45,15 @@ Each stage changes how the ball moves. The dashed path always includes the stage
 
 ### Start page
 
-One big picture at a time, moved with the arrows, a swipe or the jump keys. Four buttons along the bottom choose what to look at: Stage, Ball, Power and Upgrades. Start is beside them, in the color of the chosen ball. The stage in the middle fills the background, even before it is bought. Starting while a locked picture is in the middle uses the last one owned.
+One big picture at a time. It scrolls with a finger, a mouse drag, the wheel, the arrows or the jump keys, and a flick passes several pictures. Four buttons along the bottom choose what to look at: Ball, Stage, Upgrades and Mode. The five powers stay along the top, because the power to start with can change before every run. Start is beside them, in the color of the chosen ball. The stage in the middle fills the background, even before it is bought. Starting while a locked picture is in the middle uses the last one owned.
+
+### Story map
+
+- Story opens a map: a path through the chosen stage with a stop for each level. The chosen ball waits at the farthest open level.
+- Each level has three stars, one each for finishing it on Easy, Medium and Hard.
+- One star on a level, from any difficulty, opens the next level.
+- Stars are kept on the device. Levels in rooms with other players do not give stars.
+- With more levels than fit on the screen, the map scrolls.
 
 ### Buying balls and stages
 
@@ -116,10 +124,10 @@ The five powerups came from the owner, who also decided that players collect the
 The owner decided that a player plays one level at a time.
 
 1. Title screen. After 45 seconds with nobody touching it, the game plays itself to attract people. Any key or touch returns to the title screen. These runs are not scored.
-2. Choose a level, then Easy, Medium or Hard. Finishing a level opens the next one on that computer.
+2. Choose a level on the map, then Easy, Medium or Hard. Finishing it wins that star, and the first star opens the next level.
 3. Play the level, at most 60 seconds.
 4. At the star, it jumps up, spins and flies into the ball. The score screen follows: coins, jumps, score and rank. Enter three initials.
-5. Choose Next level, Play again or Menu. Nothing starts by itself.
+5. Choose Next level, Play again or Map. Nothing starts by itself.
 
 Coins from finished levels go into a wallet. Coins spent on upgrades come off the next winning score. After 45 seconds without a touch, the game returns to the title, and the wallet, upgrades, and bought balls and stages reset for the next player.
 
