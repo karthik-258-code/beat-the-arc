@@ -19,7 +19,8 @@ The player is a ball in a 2D side view. The land has sharp mountains, slopes and
 - Power is the same on every jump. It only changes when the player buys a power upgrade.
 - Hold to swing the aim, release to jump. The angle is the main skill.
 - The aim swings from flat to straight up and back down, repeating until release. **(proposed)**
-- Pressing on the left or right side of the ball chooses the direction, so a player in a valley can go back. The arrow keys do the same. **(proposed)**
+- Pressing on the left or right side of the ball chooses the direction, so a player in a valley can go back. On a keyboard, A jumps left and D jumps right. The arrow keys do the same.
+- The Controls tab on the start page changes any key: both jumps, each power, cancel and sound. Taking a key that is in use swaps the two. The keys are saved on that computer, and Reset keys brings the starting ones back. Phones do not show this tab.
 - A cancel button in each top corner drops the aim without jumping, so either hand can reach one.
 - The ball can jump only while touching a surface. **(proposed)**
 
@@ -76,7 +77,7 @@ The five powerups came from the owner, who also decided that players collect the
 - Powers stack. The owner decided that the player picks one before the run and can hold several at once.
 - More float in the level, usually off the easy route. Touching one adds it to the stack, and a second of the same kind is counted.
 - Each held power has its own round button in a column on the left or right edge. The player chooses the side.
-- Phones: tap the button. Computers: keys 1 to 5, always in the same order, or click. Double jump also works by tapping the side to jump toward while in the air.
+- Phones: tap the button. Computers: keys 1 to 5, or click. Double jump also works by tapping the side to jump toward while in the air.
 - Different powers can be on at the same time, such as Powerball with Super bounce.
 - Using one costs no score. The second jump of a double jump does not count as a jump. **(proposed)**
 - Upgrades last until the player leaves. Unused powers are lost when the level ends. **(proposed)**
@@ -167,7 +168,7 @@ The owner chose Phaser. Physics runs in Planck, which is separate from Phaser's 
 - All effects and the three songs: made by our own script, `tools/make_sounds.py`, which models how real objects ring, bounce and break. No recordings or samples are used.
 - Wind and rolling noise: made while the game runs, from the place and the ball's speed.
 - Sounds that repeat often have several takes, and each play changes pitch and loudness a little.
-- The speaker button or the M key turns sound off, and the choice is saved.
+- The speaker button or a key, M at first, turns sound off, and the choice is saved.
 
 ## Checks
 

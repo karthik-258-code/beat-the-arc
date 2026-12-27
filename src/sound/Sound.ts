@@ -1,3 +1,4 @@
+import { controls } from '../controls/Controls';
 import { icon } from '../theme/icons';
 import type { PlaceId } from '../theme/places';
 
@@ -51,7 +52,7 @@ class Sound {
     });
     addEventListener('keydown', (event) => {
       const typing = event.target instanceof HTMLInputElement && event.target.type !== 'radio';
-      if (event.key.toLowerCase() === 'm' && !typing && !event.repeat) this.toggle();
+      if (controls.actionFor(event.code) === 'sound' && !typing && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.toggle();
     });
     document.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest?.('button');

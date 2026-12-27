@@ -22,5 +22,5 @@ export const POWERUPS: Record<PowerupId, { name: string; effect: string; color: 
   superSpeed: { name: 'Super speed', effect: 'Sudden burst of speed', color: '#a34a00', path: 'M4 5l7 7-7 7M12 5l7 7-7 7', whyNot: 'Super speed works while the ball moves' },
 };
 
-/** Fixed order, so each power always has the same number key: 1 to 5. */
+/** The order powers are shown in. */
 export const POWER_ORDER = Object.keys(POWERUPS) as PowerupId[];

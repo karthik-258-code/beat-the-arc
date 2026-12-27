@@ -3,6 +3,7 @@ import { BallView } from './BallView';
 import { LevelView } from './LevelView';
 import { PlaceView } from './PlaceView';
 import { Scenery } from './Scenery';
+import { controls, type Action } from '../controls/Controls';
 import { testHill, type Level } from '../levels/testHill';
 import { AutoPlayer, type Plan } from '../sim/autoPlayer';
 import { AimInput, type AimSource } from '../sim/aimInput';
@@ -24,12 +25,12 @@ import { placeById, type PlaceId, type PlaceStyle } from '../theme/places';
 const VIEW_HEIGHT = 14;
 const VIEW_WIDTH = 15;
 /** What the tutorial says at each step, for keys or mouse and for touch. */
-const LESSONS: Record<TutorialStep, { keys: string; touch: string }> = {
-  hold: { keys: 'Hold the right arrow key, or hold the mouse to the right of the ball', touch: 'Hold your finger to the right of the ball' },
+const lessons = (): Record<TutorialStep, { keys: string; touch: string }> => ({
+  hold: { keys: `Hold ${controls.label('right')} on the keyboard, or hold the mouse to the right of the ball`, touch: 'Hold your finger to the right of the ball' },
   release: { keys: 'The line shows your angle. Let go to jump', touch: 'The line shows your angle. Lift your finger to jump' },
-  cancel: { keys: 'Now hold again, then press Esc to cancel', touch: 'Now hold again, then tap a cross to cancel' },
+  cancel: { keys: `Now hold again, then press ${controls.label('cancel')} to cancel`, touch: 'Now hold again, then tap a cross to cancel' },
   done: { keys: 'You know everything you need', touch: 'You know everything you need' },
-};
+});
 const STATS = [['level', 'Level'], ['coins', 'Coins'], ['jumps', 'Jumps'], ['time', 'Time'], ['score', 'Score']]
   .map(([id, name]) => `<span class="stat-${id}">${name} <b data-stat="${id}"></b></span>`).join('');
 const color = (hex: string) => parseInt(hex.slice(1), 16);
@@ -74,6 +75,7 @@ export class PlayScene extends Phaser.Scene {
   private ball!: BallView;
   private cancelButtons: HTMLButtonElement[] = [];
   private hud!: HTMLDivElement;
+  private hintShown = '';
   private info!: HTMLElement;
   private hint!: HTMLElement;
   private lesson!: HTMLElement;
@@ -158,10 +160,12 @@ export class PlayScene extends Phaser.Scene {
     const touch = this.hud.hasAttribute('data-touch');
     this.hud.toggleAttribute('data-holding', holding);
     this.hud.toggleAttribute('data-learned', this.tutorial?.step === 'done');
-    setText(this.hint, this.setup.demo ? '' : this.hintText(holding && !touch));
+    const hint = this.setup.demo ? '' : this.hintText(holding, touch);
+    // Compared as written: the browser may hand its own version back.
+    if (hint !== this.hintShown) this.hint.innerHTML = this.hintShown = hint;
     this.showPowers();
     this.showStats();
-    if (this.tutorial) setText(this.lesson, LESSONS[this.tutorial.step][touch ? 'touch' : 'keys']);
+    if (this.tutorial) setText(this.lesson, lessons()[this.tutorial.step][touch ? 'touch' : 'keys']);
     if (this.setup.demo) setText(this.lesson, touch ? 'Touch to play' : 'Press any key to play');
   }
 
@@ -229,11 +233,15 @@ export class PlayScene extends Phaser.Scene {
     return true;
   }
 
-  private hintText(canEscape: boolean): string {
-    if (canEscape) return 'Press Esc to cancel';
+  /** Page code, with keys drawn as keys. Key names come from a fixed list, so they are safe to place in the page. */
+  private hintText(holding: boolean, touch: boolean): string {
+    const key = (action: Action) => `<kbd>${controls.label(action)}</kbd>`;
+    if (holding && !touch) return `Press ${key('cancel')} to cancel`;
     if (this.notice && this.notice.until > performance.now()) return this.notice.text;
     const on = this.armed().map((id) => POWERUPS[id].name);
-    return on.length ? `${on.join(' and ')} on` : '';
+    if (on.length) return `${on.join(' and ')} on`;
+    const starting = this.run && this.sim.jumps === 0 && !this.finished && !touch;
+    return starting ? `Hold ${key('left')} or ${key('right')} to aim, let go to jump` : '';
   }
 
   private showStats(): void {
@@ -268,7 +276,7 @@ export class PlayScene extends Phaser.Scene {
       const { name, color: fill, path } = POWERUPS[id];
       const count = run!.count(id);
       return `<button type="button" tabindex="-1" data-power="${id}" style="--power:${fill}" aria-label="${name}, ${count}">
-        ${icon(path, 32)}<kbd>${POWER_ORDER.indexOf(id) + 1}</kbd>${count > 1 ? `<b>${count}</b>` : ''}</button>`;
+        ${icon(path, 32)}<kbd>${controls.label(id)}</kbd>${count > 1 ? `<b>${count}</b>` : ''}</button>`;
     }).join('');
   }
 
@@ -332,20 +340,24 @@ export class PlayScene extends Phaser.Scene {
     const keys = this.input.keyboard!;
     let heldKey: string | null = null;
     keys.on('keydown', (event: KeyboardEvent) => {
+      const action = event.ctrlKey || event.metaKey || event.altKey ? null : controls.actionFor(event.code);
+      if (!action || this.finished) return;
+      // Stops Space or Enter from also pressing a button. Typing initials comes after the level is finished.
+      event.preventDefault();
       if (event.repeat) return;
       this.hud.removeAttribute('data-touch');
-      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      if (action === 'left' || action === 'right') {
         if (heldKey) return;
-        heldKey = event.key;
-        start('key', event.key === 'ArrowLeft' ? -1 : 1);
-      } else if (POWER_ORDER[Number(event.key) - 1]) {
-        this.usePower(POWER_ORDER[Number(event.key) - 1]);
-      } else if (event.key === 'Escape') {
+        heldKey = event.code;
+        start('key', action === 'left' ? -1 : 1);
+      } else if (action === 'cancel') {
         this.cancelJump();
+      } else if (action !== 'sound') {
+        this.usePower(action);
       }
     });
     keys.on('keyup', (event: KeyboardEvent) => {
-      if (event.key !== heldKey) return;
+      if (event.code !== heldKey) return;
       heldKey = null;
       finish('key');
     });
@@ -499,6 +511,7 @@ export class PlayScene extends Phaser.Scene {
     this.lesson = this.hud.querySelector('.hud-lesson')!;
     this.powers = this.hud.querySelector('.hud-powers')!;
     this.powersShown = '';
+    this.hintShown = '';
     // On press, not click: a second finger must work while the first one is aiming.
     this.powers.addEventListener('pointerdown', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLElement>('[data-power]');

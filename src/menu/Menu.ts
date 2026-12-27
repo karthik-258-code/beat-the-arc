@@ -1,3 +1,4 @@
+import { controls, keyLabel, type Action } from '../controls/Controls';
 import { boardsHtml } from '../flow/boards';
 import { LEVELS } from '../levels';
 import type { Leaderboard } from '../sim/leaderboard';
@@ -24,14 +25,23 @@ export type GameChoice = {
   /** Screen edge for the power buttons. */
   side: Side;
 };
-type Tab = 'ball' | 'place' | 'powers' | 'upgrades';
+type Tab = 'ball' | 'place' | 'powers' | 'upgrades' | 'controls';
 
 const TABS: { id: Tab; name: string; icon: string }[] = [
   { id: 'ball', name: 'Ball', icon: icon('M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M4 8c5 3 11 3 16 0M4 16c5-3 11-3 16 0') },
   { id: 'place', name: 'Place', icon: icon('M2 20 9 7l5 8 3-5 5 10z') },
   { id: 'powers', name: 'Powers', icon: icon('M13 2 5 14h6l-1 8 9-13h-6z') },
   { id: 'upgrades', name: 'Upgrades', icon: icon('M12 20V5M5 12l7-7 7 7') },
+  { id: 'controls', name: 'Controls', icon: icon('M3 6h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8') },
 ];
+
+/** The Controls tab, in groups. Powers use their own icons. */
+const KEY_GROUPS: { name: string; keys: { id: Action; name: string; path: string; color?: string }[] }[] = [
+  { name: 'Jump', keys: [{ id: 'left', name: 'Left', path: 'M20 12H4M10 6l-6 6 6 6' }, { id: 'right', name: 'Right', path: 'M4 12h16M14 6l6 6-6 6' }] },
+  { name: 'Powers', keys: POWER_ORDER.map((id) => ({ id, name: POWERUPS[id].name, path: POWERUPS[id].path, color: POWERUPS[id].color })) },
+  { name: 'Other', keys: [{ id: 'cancel', name: 'Cancel jump', path: 'M6 6l12 12M18 6 6 18' }, { id: 'sound', name: 'Sound', path: 'M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6' }] },
+];
+const KEYS_HELP = 'Pick one, then press a new key';
 
 const UNLOCKED_KEY = 'ball-game.unlocked.v1';
 const SIDE_KEY = 'ball-game.side.v1';
@@ -55,6 +65,8 @@ export class Menu {
   };
   private player: Player | null = null;
   private unlocked = 1;
+  /** Waiting for a new key for this action. */
+  private listening: Action | null = null;
 
   constructor(private readonly board: Leaderboard, private readonly onPlay: (choice: GameChoice) => void) {
     this.root.className = 'menu';
@@ -152,8 +164,15 @@ export class Menu {
       });
     }
     this.panel.addEventListener('click', (event) => {
-      const { pick, side, buy } = (event.target as HTMLElement).closest<HTMLElement>('button')?.dataset ?? {};
-      if (pick) {
+      const { pick, side, buy, key, reset } = (event.target as HTMLElement).closest<HTMLElement>('button')?.dataset ?? {};
+      if (key) {
+        this.listenFor(this.listening === key ? null : (key as Action));
+      } else if (reset !== undefined) {
+        controls.reset();
+        this.listening = null;
+        this.showKeys('Starting keys are back');
+        this.panel.querySelector<HTMLElement>('[data-reset]')!.focus();
+      } else if (pick) {
         if (this.tab === 'ball') this.choice.ball = pick as BallId;
         else if (this.tab === 'place') this.choice.place = pick as PlaceId;
         else this.choice.power = pick as PowerupId;
@@ -167,6 +186,12 @@ export class Menu {
         sound.play('buy');
       }
     });
+
+    this.root.addEventListener('click', (event) => {
+      if (this.listening && !(event.target as HTMLElement).closest('[data-key]')) this.listenFor(null);
+    });
+    // First in line, so the new key does nothing else, such as moving between tabs.
+    addEventListener('keydown', (event) => this.takeKey(event), true);
 
     const resized = new ResizeObserver(() => this.layout());
     resized.observe(this.root);
@@ -189,6 +214,7 @@ export class Menu {
   hide(): void {
     // An open dialog would keep blocking the page, even hidden.
     for (const dialog of this.root.querySelectorAll('dialog')) if (dialog.open) dialog.close('back');
+    if (this.listening) this.listenFor(null);
     this.root.hidden = true;
     this.backdrop.stop();
   }
@@ -274,8 +300,59 @@ export class Menu {
       `left:${x - r}px;top:${y - r}px;width:${r * 2}px;height:${r * 2}px`;
   }
 
+  private listenFor(action: Action | null): void {
+    this.listening = action;
+    this.showKeys(action ? 'Press a key, or Esc to stop' : KEYS_HELP);
+    if (action) this.panel.querySelector<HTMLElement>(`[data-key=${action}]`)!.focus();
+  }
+
+  private takeKey(event: KeyboardEvent): void {
+    const action = this.listening;
+    if (!action) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.repeat) return;
+    // Letting go of Space or Enter would press the focused button again.
+    addEventListener('keyup', (up) => up.preventDefault(), { capture: true, once: true });
+    if (event.code === 'Escape' && action !== 'cancel') {
+      this.listenFor(null);
+      return;
+    }
+    const before = controls.actionFor(event.code);
+    const result = controls.set(action, event.code);
+    if (result === 'refused') {
+      this.showKeys(keyLabel(event.code) ? 'That key is in use. Try another' : 'That key cannot be used. Try another');
+    } else {
+      this.listening = null;
+      const other = result === 'swapped' ? KEY_GROUPS.flatMap((g) => g.keys).find((k) => k.id === before) : null;
+      this.showKeys(other ? `Swapped with ${other.name}` : 'Saved');
+      sound.play('click', { gain: 0.5 });
+    }
+    this.panel.querySelector<HTMLElement>(`[data-key=${action}]`)!.focus();
+  }
+
+  private showKeys(note = KEYS_HELP): void {
+    if (this.tab !== 'controls') return;
+    const cap = ({ id, name, path, color }: (typeof KEY_GROUPS)[number]['keys'][number]) => {
+      const on = this.listening === id;
+      const label = controls.label(id);
+      return `<button type="button" class="key-card" data-key="${id}" aria-pressed="${on}" aria-label="${name}: ${on ? 'press a key' : label}">
+        <kbd${label.length > 2 ? ' class="long"' : ''}>${on ? '?' : label}</kbd>
+        <span><i${color ? ` style="--power:${color}"` : ''}>${icon(path, 16)}</i>${name}</span></button>`;
+    };
+    // Kept in place, so a screen reader hears the note change.
+    if (!this.panel.querySelector('.key-groups')) {
+      this.panel.innerHTML = `<div class="key-groups"></div>
+        <div class="key-help"><p aria-live="polite"></p><button type="button" data-reset>Reset keys</button></div>`;
+    }
+    this.panel.querySelector('.key-groups')!.innerHTML = KEY_GROUPS
+      .map((g) => `<div role="group" aria-label="${g.name}" style="--n:${g.keys.length}">${g.keys.map(cap).join('')}</div>`).join('');
+    this.panel.querySelector('.key-help p')!.textContent = note;
+  }
+
   private openTab(tab: Tab): void {
     this.tab = tab;
+    this.listening = null;
     for (const button of this.root.querySelectorAll<HTMLButtonElement>('[role=tab]')) {
       const open = button.dataset.tab === tab;
       button.setAttribute('aria-selected', String(open));
@@ -291,11 +368,12 @@ export class Menu {
           : tab === 'powers'
             ? POWER_ORDER.map((id) => {
                 const p = POWERUPS[id];
-                return `<button type="button" class="card power" data-pick="${id}"><i style="--power:${p.color}">${icon(p.path)}</i><b>${p.name}</b><span>${p.effect}</span></button>`;
+                return `<button type="button" class="card power" data-pick="${id}"><i style="--power:${p.color}">${icon(p.path)}</i><kbd>${controls.label(id)}</kbd><b>${p.name}</b><span>${p.effect}</span></button>`;
               }).join('') +
               `<div class="side-choice" role="group" aria-label="Side for power buttons"><span>Button side</span>
                 <div><button type="button" data-side="left">Left</button><button type="button" data-side="right">Right</button></div></div>`
-            : UPGRADES.map((u) => `<button type="button" class="card upgrade" data-buy="${u.id}">${icon(u.path)}<b>${u.name}</b><span class="effect">${u.effect}</span><span class="pips" role="img"><i></i><i></i><i></i></span><span class="price"></span></button>`).join('');
+            : tab === 'controls' ? '' : UPGRADES.map((u) => `<button type="button" class="card upgrade" data-buy="${u.id}">${icon(u.path)}<b>${u.name}</b><span class="effect">${u.effect}</span><span class="pips" role="img"><i></i><i></i><i></i></span><span class="price"></span></button>`).join('');
+    this.showKeys();
     this.showWallet();
     if (tab === 'ball') {
       this.panel.querySelectorAll('canvas').forEach((canvas, i) => {
@@ -309,7 +387,7 @@ export class Menu {
 
   private markPicked(): void {
     for (const card of this.panel.querySelectorAll<HTMLButtonElement>('[data-pick]')) {
-      const picked = card.dataset.pick === { ball: this.choice.ball, place: this.choice.place, powers: this.choice.power, upgrades: '' }[this.tab];
+      const picked = card.dataset.pick === { ball: this.choice.ball, place: this.choice.place, powers: this.choice.power, upgrades: '', controls: '' }[this.tab];
       card.setAttribute('aria-pressed', String(picked));
     }
     for (const button of this.panel.querySelectorAll<HTMLElement>('button[data-side]')) {
