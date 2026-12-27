@@ -5,6 +5,7 @@ import type { Difficulty } from '../sim/preview';
 import type { Player } from '../sim/player';
 import type { PowerupId } from '../sim/powerups';
 import type { UpgradeId } from '../sim/upgrades';
+import { sound } from '../sound/Sound';
 import { ballById, BALLS, type BallId } from '../theme/balls';
 import { drawBall } from '../theme/drawBall';
 import { icon, POWER_ORDER, POWERUPS, UPGRADES } from '../theme/icons';
@@ -60,7 +61,10 @@ export class Menu {
     this.root.innerHTML = `
       <canvas class="menu-scene" aria-hidden="true"></canvas>
       <div class="menu-top">
-        <button type="button" class="board-button">Leaderboard</button>
+        <div class="menu-left">
+          <button type="button" class="board-button">Leaderboard</button>
+          <button type="button" class="sound-button"></button>
+        </div>
         <span class="wallet">Coins <b>0</b></span>
         <button type="button" class="tutorial-button">Tutorial</button>
       </div>
@@ -110,6 +114,7 @@ export class Menu {
     this.dialog = find('.levels');
     this.backdrop = new Backdrop(find('.menu-scene') as unknown as HTMLCanvasElement, placeById('grass'), ballById('red'));
 
+    sound.bind(find<HTMLButtonElement>('.sound-button'));
     find('.start').addEventListener('click', () => this.chooseLevel());
     find('.tutorial-button').addEventListener('click', () => this.play(true));
     find('.board-button').addEventListener('click', () => {
@@ -159,6 +164,7 @@ export class Menu {
         this.markPicked();
       } else if (buy && this.player?.buy(buy as UpgradeId)) {
         this.showWallet();
+        sound.play('buy');
       }
     });
 
@@ -174,12 +180,15 @@ export class Menu {
 
   show(): void {
     this.root.hidden = false;
+    sound.setPlace(this.choice.place);
     this.showWallet();
     this.layout();
     this.backdrop.start();
   }
 
   hide(): void {
+    // An open dialog would keep blocking the page, even hidden.
+    for (const dialog of this.root.querySelectorAll('dialog')) if (dialog.open) dialog.close('back');
     this.root.hidden = true;
     this.backdrop.stop();
   }
@@ -278,7 +287,7 @@ export class Menu {
       tab === 'ball'
         ? BALLS.map((b) => `<button type="button" class="card" data-pick="${b.id}"><canvas width="144" height="144"></canvas><span>${b.name}</span></button>`).join('')
         : tab === 'place'
-          ? PLACES.map((p) => `<button type="button" class="card place" data-pick="${p.id}" style="--sky:${p.skyTop};--low:${p.skyLow};--hill:${p.hills[1]};--ground:${p.ground};--edge:${p.edge}"><i class="view ${p.id}" aria-hidden="true"></i><span>${p.name}</span></button>`).join('')
+          ? PLACES.map((p) => `<button type="button" class="card place" data-pick="${p.id}" style="--ground:${p.ground};--edge:${p.edge}"><i class="view" style="background-image:url('${p.art}')" aria-hidden="true"></i><span>${p.name}</span></button>`).join('')
           : tab === 'powers'
             ? POWER_ORDER.map((id) => {
                 const p = POWERUPS[id];
@@ -319,6 +328,7 @@ export class Menu {
     html.style.setProperty('--ball-ink', ball.ink);
     this.backdrop.setBall(ball);
     this.backdrop.setPlace(place);
+    sound.setPlace(place.id);
     this.markPicked();
   }
 }

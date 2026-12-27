@@ -7,10 +7,15 @@ import { cleanInitials, type Leaderboard, type Score } from '../sim/leaderboard'
 import { COIN_VALUE, JUMP_COST, type LevelRun } from '../sim/levelRun';
 import { Player } from '../sim/player';
 import { NO_UPGRADES } from '../sim/upgrades';
+import { sound } from '../sound/Sound';
 import { boardsHtml } from './boards';
 
-/** After this long with nobody touching the game, it gets ready for the next player. */
+/** After this long with nobody touching the game, it gets ready for the next player and plays itself. */
 const IDLE_MS = 45_000;
+
+const DEMO_PAUSE_MS = 1500;
+const DEMO_PLACES = ['grass', 'canyon', 'ice'] as const;
+const DEMO_BALLS = ['red', 'beach', 'basket', 'tennis'] as const;
 
 const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 
@@ -22,23 +27,32 @@ export class Flow {
   private lastTouch = performance.now();
   /** A level with a clock is on, which ends by itself. */
   private levelOn = false;
+  /** The game is playing itself. Counts the levels shown. */
+  private demo: number | null = null;
 
   constructor(private readonly game: Phaser.Game, private readonly menu: Menu, private readonly board: Leaderboard) {
     menu.setPlayer(this.player);
-    game.events.on('level-done', (run: LevelRun) => this.levelDone(run));
+    game.events.on('level-done', (run: LevelRun) => (this.demo === null ? this.levelDone(run) : this.nextDemo()));
     game.events.on('menu', (open?: string) => this.toMenu(open === 'levels'));
     for (const type of ['pointerdown', 'pointermove', 'keydown']) {
       addEventListener(type, () => (this.lastTouch = performance.now()), true);
+    }
+    for (const type of ['pointerdown', 'keydown']) {
+      addEventListener(type, () => {
+        if (this.demo !== null) this.toMenu();
+      }, true);
     }
     setInterval(() => this.checkIdle(), 1000);
   }
 
   start(choice: GameChoice): void {
     this.choice = choice;
+    this.demo = null;
     this.closePanel();
     (document.activeElement as HTMLElement | null)?.blur();
     const level = choice.tutorial ? null : LEVELS[choice.level];
     this.levelOn = level !== null;
+    sound.setPlace(choice.place);
     const setup: SceneSetup = {
       ball: choice.ball,
       place: choice.place,
@@ -49,6 +63,7 @@ export class Flow {
       owed: this.player.owed,
       power: choice.power,
       side: choice.side,
+      demo: false,
     };
     this.game.scene.start('play', setup);
   }
@@ -56,18 +71,50 @@ export class Flow {
   private toMenu(levels = false): void {
     this.closePanel();
     this.levelOn = false;
+    this.demo = null;
     this.game.scene.stop('play');
     this.menu.show();
     if (levels) this.menu.chooseLevel();
   }
 
   private checkIdle(): void {
-    if (this.levelOn || performance.now() - this.lastTouch < IDLE_MS) return;
+    if (this.levelOn || this.demo !== null || document.hidden || performance.now() - this.lastTouch < IDLE_MS) return;
     if (!this.player.fresh) {
       this.player = new Player();
       this.menu.setPlayer(this.player);
     }
-    if (!this.menu.shown) this.toMenu();
+    this.closePanel();
+    this.menu.hide();
+    this.demo = 0;
+    this.showDemo();
+  }
+
+  private nextDemo(): void {
+    setTimeout(() => {
+      if (this.demo === null) return;
+      this.demo++;
+      this.showDemo();
+    }, DEMO_PAUSE_MS);
+  }
+
+  /** Plays the levels in turn, each in another place with another ball. */
+  private showDemo(): void {
+    const n = this.demo!;
+    const place = DEMO_PLACES[n % DEMO_PLACES.length];
+    sound.setPlace(place);
+    const setup: SceneSetup = {
+      ball: DEMO_BALLS[n % DEMO_BALLS.length],
+      place,
+      difficulty: 'easy',
+      level: LEVELS[n % LEVELS.length],
+      number: (n % LEVELS.length) + 1,
+      upgrades: NO_UPGRADES,
+      owed: 0,
+      power: 'powerball',
+      side: 'left',
+      demo: true,
+    };
+    this.game.scene.start('play', setup);
   }
 
   private levelDone(run: LevelRun): void {

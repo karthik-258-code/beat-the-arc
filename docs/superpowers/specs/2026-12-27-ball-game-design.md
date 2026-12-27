@@ -96,7 +96,7 @@ The five powerups came from the owner, who also decided that players collect the
 
 The owner decided that a player plays one level at a time.
 
-1. Title screen. When idle, the game plays itself to attract people.
+1. Title screen. After 45 seconds with nobody touching it, the game plays itself to attract people. Any key or touch returns to the title screen. These runs are not scored.
 2. Choose a level, then Easy, Medium or Hard. Finishing a level opens the next one on that computer.
 3. Play the level, at most 60 seconds.
 4. Score screen: coins, jumps, score and rank. Enter three initials.
@@ -160,6 +160,15 @@ The owner chose Phaser. Physics runs in Planck, which is separate from Phaser's 
 - If the ball stays below a small speed, it is brought to rest. If it falls off the level, it returns to its last resting place and the jump still counts.
 - The game runs from a hosted link and from local files served on the booth machine.
 
+### Where the art and sound come from
+
+- Grass hills background: made with the Z-Image-Turbo model (Apache 2.0 license), seed 11, with this prompt: "Hand-painted gouache background for a 2D side-scrolling game, wide panorama of rolling green hills, layered soft meadows, small distant trees and a winding path, bright blue sky with a few soft brushed clouds, warm morning light, visible paint texture, calm lower third with simple hills, no characters, no text, no buildings, no frame"
+- Canyon and ice backgrounds: painted by our own script, `tools/paint_places.py`.
+- All effects and the three songs: made by our own script, `tools/make_sounds.py`, which models how real objects ring, bounce and break. No recordings or samples are used.
+- Wind and rolling noise: made while the game runs, from the place and the ball's speed.
+- Sounds that repeat often have several takes, and each play changes pitch and loudness a little.
+- The speaker button or the M key turns sound off, and the choice is saved.
+
 ## Checks
 
 - The previewed path matches the real flight up to first contact, for many angles and power levels.
@@ -177,7 +186,7 @@ The owner chose Phaser. Physics runs in Planck, which is separate from Phaser's 
 5. The five powerups. Done, and they stack.
 6. Upgrades and levels 2 and 3. Done; prices and strengths still to be tuned by playing.
 7. Session flow, leaderboard and second screen. Done.
-8. Art, sound and idle play.
+8. Art, sound and idle play. Done; the owner still has to listen and judge the sound.
 9. Long-run test, hosting, video and write-ups.
 
 ## Left to the builder

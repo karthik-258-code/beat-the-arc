@@ -44,6 +44,7 @@ export class BallWorld {
   /** Blocks hit hard enough during the current step. */
   private readonly breaking = new Set<Body>();
   private smashed: Required<Block>[] = [];
+  private impact = 0;
   private accumulator = 0;
   private stepsSinceContact = Infinity;
   private stepsSinceJump = Infinity;
@@ -76,6 +77,7 @@ export class BallWorld {
     for (const block of level.blocks ?? []) this.addBlock(block, 'dynamic');
     this.world.on('pre-solve', (contact) => {
       this.checkSmash(contact);
+      this.noteImpact(contact);
       this.checkSuperBounce(contact);
     });
   }
@@ -89,6 +91,13 @@ export class BallWorld {
     const taken = this.smashed;
     this.smashed = [];
     return taken;
+  }
+
+  /** Speed of the hardest hit since the last call, in m/s, for sound. */
+  takeImpact(): number {
+    const { impact } = this;
+    this.impact = 0;
+    return impact;
   }
 
   get position(): Vec {
@@ -282,6 +291,17 @@ export class BallWorld {
     if (hit < this.stats.smashSpeed && !this.breaking.has(block)) return;
     this.breaking.add(block);
     contact.setEnabled(false);
+  }
+
+  private noteImpact(contact: Contact): void {
+    const isB = contact.getFixtureB().getBody() === this.ball;
+    if (!contact.isEnabled() || (!isB && contact.getFixtureA().getBody() !== this.ball)) return;
+    const normal = contact.getWorldManifold(null)?.normal;
+    if (!normal) return;
+    // The normal points from A to B. Only moving into the surface is a hit.
+    const v = this.ball.getLinearVelocity();
+    const into = (v.x * normal.x + v.y * normal.y) * (isB ? -1 : 1);
+    this.impact = Math.max(this.impact, into);
   }
 
   private checkSuperBounce(contact: Contact): void {

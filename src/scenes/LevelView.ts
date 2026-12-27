@@ -41,11 +41,13 @@ export class LevelView {
     });
   }
 
-  update(deltaMs: number): void {
+  /** Returns how many blocks just broke. */
+  update(deltaMs: number): number {
     this.time += deltaMs / 1000;
     const { world, level, taken, takenPowerups } = this.run;
 
-    for (const b of world.takeSmashed()) this.debris.explode(10, b.x * PPM, -b.y * PPM);
+    const smashed = world.takeSmashed();
+    for (const b of smashed) this.debris.explode(10, b.x * PPM, -b.y * PPM);
     const standing = world.blocks;
     this.blocks.forEach((image, i) => {
       const block = standing[i];
@@ -56,6 +58,7 @@ export class LevelView {
     this.float(this.coins, level.coins, taken, 0.05);
     this.float(this.powerups, level.powerups, takenPowerups, 0.12);
     this.star.setRotation(Math.sin(this.time * 1.5) * 0.15);
+    return smashed.length;
   }
 
   /** Bobs the items still in the level, and lifts away the ones just collected. */

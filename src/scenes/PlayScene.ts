@@ -2,7 +2,9 @@ import * as Phaser from 'phaser';
 import { BallView } from './BallView';
 import { LevelView } from './LevelView';
 import { PlaceView } from './PlaceView';
+import { Scenery } from './Scenery';
 import { testHill, type Level } from '../levels/testHill';
+import { AutoPlayer, type Plan } from '../sim/autoPlayer';
 import { AimInput, type AimSource } from '../sim/aimInput';
 import { BALL_RADIUS, PIXELS_PER_METER as PPM, type Dir } from '../sim/constants';
 import { dashes, visiblePath, type Difficulty } from '../sim/preview';
@@ -11,6 +13,7 @@ import { LevelRun, levelScore, type GoalLevel } from '../sim/levelRun';
 import { SURFACES, type Surface } from '../sim/surface';
 import { BallWorld } from '../sim/world';
 import { applyUpgrades, type UpgradeLevels } from '../sim/upgrades';
+import { sound } from '../sound/Sound';
 import { ballById, type BallId } from '../theme/balls';
 import type { Side } from '../menu/Menu';
 import type { PowerupId } from '../sim/powerups';
@@ -49,6 +52,14 @@ export type SceneSetup = {
   power: PowerupId;
   /** Screen edge for the power buttons. */
   side: Side;
+  /** The game plays itself until someone touches it. */
+  demo: boolean;
+};
+
+/** Solid balls add a hard knock when they land. */
+const HARD_BALLS: BallId[] = ['marble', 'bowling'];
+const POWER_SOUNDS: Record<PowerupId, string> = {
+  powerball: 'power', superBounce: 'power', superSpeed: 'speed', rewind: 'rewind', double: 'jump',
 };
 
 export class PlayScene extends Phaser.Scene {
@@ -78,6 +89,10 @@ export class PlayScene extends Phaser.Scene {
   private surface!: Surface;
   private placeView!: PlaceView;
   private tutorial: Tutorial | null = null;
+  private scenery!: Scenery;
+  private robot: { player: AutoPlayer; thinking: Generator<void, Plan> | null; plan: Plan | null } | null = null;
+  /** What was already heard, to notice what is new. */
+  private heard = { coins: 0, powerups: 0, bounceArmed: false, coinAt: 0, coinRow: 0 };
 
   constructor() {
     super('play');
@@ -95,10 +110,12 @@ export class PlayScene extends Phaser.Scene {
     this.finished = false;
     this.pressed = null;
     this.notice = null;
+    this.robot = setup.demo && this.run ? { player: new AutoPlayer(this.run, surface), thinking: null, plan: null } : null;
+    this.heard = { coins: 0, powerups: 0, bounceArmed: false, coinAt: 0, coinRow: 0 };
   }
 
   create(): void {
-    this.cameras.main.setBackgroundColor(this.place.skyTop);
+    this.scenery = new Scenery(this.place);
     this.sim = this.run?.world ?? new BallWorld(testHill, this.surface);
     this.aim = new AimInput();
     this.terrain = this.add.graphics();
@@ -117,18 +134,23 @@ export class PlayScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.fitCamera, this);
       this.hud.remove();
+      this.scenery.remove();
+      sound.setRoll(0);
     });
   }
 
   update(_time: number, delta: number): void {
     (this.run ?? this.sim).advance(delta);
     if (this.run && this.run.status !== 'playing' && !this.finished) this.finish(this.run);
-    this.levelView?.update(delta);
+    const smashed = this.levelView?.update(delta) ?? 0;
+    this.playSounds(smashed);
     this.aim.update(performance.now(), { settled: this.sim.settled, canJump: this.sim.canJump() });
+    this.letRobotPlay();
 
     const p = this.sim.drawPosition;
     this.ball.show(p, this.sim.rotation);
     this.placeView.update(delta, p, this.sim.velocity, this.sim.touching);
+    this.moveScenery();
     this.drawGuide();
     const swinging = this.aim.current(performance.now()) !== null;
     const holding = swinging || this.aim.waiting;
@@ -136,10 +158,75 @@ export class PlayScene extends Phaser.Scene {
     const touch = this.hud.hasAttribute('data-touch');
     this.hud.toggleAttribute('data-holding', holding);
     this.hud.toggleAttribute('data-learned', this.tutorial?.step === 'done');
-    setText(this.hint, this.hintText(holding && !touch));
+    setText(this.hint, this.setup.demo ? '' : this.hintText(holding && !touch));
     this.showPowers();
     this.showStats();
     if (this.tutorial) setText(this.lesson, LESSONS[this.tutorial.step][touch ? 'touch' : 'keys']);
+    if (this.setup.demo) setText(this.lesson, touch ? 'Touch to play' : 'Press any key to play');
+  }
+
+  private playSounds(smashed: number): void {
+    const { run, heard } = this;
+    const hit = this.sim.takeImpact();
+    if (heard.bounceArmed && !this.sim.bounceArmed) sound.play('spring', { gain: 0.8 });
+    heard.bounceArmed = this.sim.bounceArmed;
+    if (hit > 1.2) {
+      const force = Math.min(1, hit / 15);
+      // A hard landing is louder and a little deeper.
+      sound.play(`bounce-${this.place.id}`, { gain: 0.12 + force ** 1.4 * 0.75, rate: 1.12 - force * 0.18 });
+      if (HARD_BALLS.includes(this.setup.ball)) {
+        sound.play('knock', { gain: force * 0.6, rate: this.setup.ball === 'bowling' ? 0.72 : 1.15 });
+      }
+    }
+    for (let i = 0; i < Math.min(3, smashed); i++) sound.play('smash', { gain: 0.6, rate: 0.9 + Math.random() * 0.25, delay: i * 0.035 });
+    const { x, y } = this.sim.velocity;
+    sound.setRoll(this.sim.touching && !this.finished ? Math.hypot(x, y) : 0);
+
+    if (!run) return;
+    for (; heard.coins < run.taken.size; heard.coins++) {
+      // Coins taken in a row climb in pitch.
+      const now = performance.now();
+      heard.coinRow = now - heard.coinAt < 1200 ? Math.min(7, heard.coinRow + 1) : 0;
+      heard.coinAt = now;
+      sound.play('coin', { gain: 0.42, rate: 2 ** ([0, 2, 4, 5, 7, 9, 11, 12][heard.coinRow] / 12) * 0.8 });
+    }
+    for (; heard.powerups < run.takenPowerups.size; heard.powerups++) sound.play('pickup', { gain: 0.45 });
+  }
+
+  /** The painting drifts slowly behind the level. */
+  private moveScenery(): void {
+    const { ground } = this.level;
+    const view = this.cameras.main.worldView;
+    const left = ground[0].x * PPM;
+    const right = ground[ground.length - 1].x * PPM;
+    this.scenery.show((view.centerX - left) / (right - left), 0.35 - view.centerY / (30 * PPM));
+  }
+
+  /** Aims by holding and letting go, just like a person, so the idle screen teaches the game. */
+  private letRobotPlay(): void {
+    const { robot } = this;
+    if (!robot || this.finished) return;
+    if (robot.plan) {
+      const aim = this.aim.current(performance.now());
+      if (!aim || Math.abs(aim.angleDeg - robot.plan.angle) > 3) return;
+      this.aim.release('key', performance.now());
+      this.jump(aim.angleDeg, aim.dir);
+      robot.plan = null;
+      robot.thinking = null;
+      return;
+    }
+    if (!robot.thinking && !robot.player.ready) return;
+    robot.thinking ??= robot.player.think();
+    const step = robot.thinking.next();
+    if (!step.done) return;
+    robot.plan = step.value;
+    this.aim.press('key', step.value.dir);
+  }
+
+  private jump(angleDeg: number, dir: Dir): boolean {
+    if (!this.sim.jump(angleDeg, dir)) return false;
+    sound.play('jump', { gain: 0.4 });
+    return true;
   }
 
   private hintText(canEscape: boolean): string {
@@ -187,13 +274,18 @@ export class PlayScene extends Phaser.Scene {
 
   private usePower(id: PowerupId): void {
     const { run } = this;
-    if (!run || this.finished || !run.count(id) || run.use(id)) return;
+    if (!run || this.finished || !run.count(id)) return;
+    if (run.use(id)) {
+      sound.play(POWER_SOUNDS[id], { gain: 0.5, rate: id === 'double' ? 1.2 : 1 });
+      return;
+    }
     this.notice = { text: POWERUPS[id].whyNot, until: performance.now() + 1800 };
   }
 
   private finish(run: LevelRun): void {
     this.finished = true;
     this.aim.cancel();
+    sound.play(run.status === 'won' ? 'win' : 'lose', { gain: 0.6 });
     this.time.delayedCall(FINISH_PAUSE_MS, () => this.game.events.emit('level-done', run));
   }
 
@@ -206,7 +298,7 @@ export class PlayScene extends Phaser.Scene {
 
   private addInput(): void {
     const start = (source: AimSource, dir: Dir) => {
-      if (this.finished) return;
+      if (this.finished || this.setup.demo) return;
       this.pressed = { at: performance.now(), dir, inAir: !this.sim.canJump() };
       this.aim.press(source, dir);
     };
@@ -215,9 +307,9 @@ export class PlayScene extends Phaser.Scene {
       const { pressed } = this;
       this.pressed = null;
       if (shot) {
-        if (this.sim.jump(shot.angleDeg, shot.dir)) this.tutorial?.on('jump');
+        if (this.jump(shot.angleDeg, shot.dir)) this.tutorial?.on('jump');
       } else if (pressed?.inAir && performance.now() - pressed.at < TAP_MS) {
-        this.run?.doubleJump(pressed.dir);
+        if (this.run?.doubleJump(pressed.dir)) sound.play('jump', { gain: 0.5, rate: 1.2 });
       }
     };
 
@@ -305,22 +397,44 @@ export class PlayScene extends Phaser.Scene {
 
   private drawTerrain(): void {
     const points = this.level.ground.map((p) => new Phaser.Math.Vector2(p.x * PPM, -p.y * PPM));
-    const floor = 40 * PPM;
+    const floor = 60 * PPM;
     const first = points[0];
     const last = points[points.length - 1];
-    this.terrain.fillStyle(color(this.place.ground));
-    this.terrain.fillPoints(
-      [
-        new Phaser.Math.Vector2(first.x - 40 * PPM, floor),
-        new Phaser.Math.Vector2(first.x - 40 * PPM, first.y),
-        ...points,
-        new Phaser.Math.Vector2(last.x + 40 * PPM, last.y),
-        new Phaser.Math.Vector2(last.x + 40 * PPM, floor),
-      ],
-      true,
-    );
+    // Layers of earth, each a little darker, that follow the shape of the land.
+    [0, 0.55, 1.5, 3.2].forEach((depth, i) => {
+      const down = depth * PPM;
+      this.terrain.fillStyle(shade(this.place.ground, 1 - i * 0.11));
+      this.terrain.fillPoints(
+        [
+          new Phaser.Math.Vector2(first.x - 40 * PPM, floor),
+          new Phaser.Math.Vector2(first.x - 40 * PPM, first.y + down),
+          ...points.map((p) => new Phaser.Math.Vector2(p.x, p.y + down)),
+          new Phaser.Math.Vector2(last.x + 40 * PPM, last.y + down),
+          new Phaser.Math.Vector2(last.x + 40 * PPM, floor),
+        ],
+        true,
+      );
+    });
+    this.drawStones();
     this.terrain.lineStyle(5, color(this.place.edge));
     this.terrain.strokePoints(points);
+  }
+
+  /** Stones set in the earth, in the same spots every time. */
+  private drawStones(): void {
+    const { ground } = this.level;
+    for (let i = 1, n = 0; i < ground.length; i++) {
+      const a = ground[i - 1];
+      const b = ground[i];
+      for (let x = a.x + 0.7; x < b.x - 0.7; x += 0.9, n++) {
+        const spot = (k: number) => Math.abs(Math.sin(n * 12.9898 + k * 78.233) * 43758.5453) % 1;
+        if (spot(1) < 0.35) continue;
+        const y = a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x) - 0.6 - spot(2) * 3;
+        const wide = 0.12 + spot(3) * 0.3;
+        this.terrain.fillStyle(shade(this.place.ground, spot(4) < 0.5 ? 0.72 : 1.22));
+        this.terrain.fillEllipse(x * PPM, -y * PPM, wide * PPM, wide * 0.6 * PPM);
+      }
+    }
   }
 
   private drawGuide(): void {
@@ -372,11 +486,14 @@ export class PlayScene extends Phaser.Scene {
       </div>
       <div class="hud-lesson" aria-live="polite"></div>
       <button type="button" class="hud-home">Menu</button>
+      <button type="button" class="hud-sound"></button>
       <button type="button" class="hud-next">Choose a level</button>
       <div class="hud-powers" data-side="${this.setup.side}"></div>`;
     // Until the first press, guess from the device. After that, follow what the player uses.
     this.hud.toggleAttribute('data-touch', matchMedia('(pointer: coarse)').matches);
+    this.hud.toggleAttribute('data-demo', this.setup.demo);
     document.body.append(this.hud);
+    sound.bind(this.hud.querySelector('.hud-sound')!);
     this.info = this.hud.querySelector('.hud-info')!;
     this.hint = this.hud.querySelector('.hud-hint')!;
     this.lesson = this.hud.querySelector('.hud-lesson')!;
@@ -394,4 +511,11 @@ export class PlayScene extends Phaser.Scene {
 
 function setText(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text;
+}
+
+/** The same color, darker below 1 and lighter above it. */
+function shade(hex: string, amount: number): number {
+  const c = color(hex);
+  const part = (shift: number) => Math.min(255, Math.round(((c >> shift) & 255) * amount)) << shift;
+  return part(16) | part(8) | part(0);
 }

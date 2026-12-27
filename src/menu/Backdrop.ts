@@ -1,6 +1,6 @@
 import type { BallStyle } from '../theme/balls';
 import { drawBall } from '../theme/drawBall';
-import type { PlaceId, PlaceStyle } from '../theme/places';
+import { PLACES, type PlaceId, type PlaceStyle } from '../theme/places';
 
 type Flake = { x: number; y: number; depth: number; phase: number };
 
@@ -24,6 +24,7 @@ export class Backdrop {
   private readonly flakes: Flake[] = Array.from({ length: 70 }, () => ({
     x: Math.random(), y: Math.random(), depth: 0.4 + Math.random() * 0.6, phase: Math.random() * 7,
   }));
+  private readonly paintings = new Map<PlaceId, HTMLImageElement>();
   private width = 0;
   private height = 0;
   private ground = 0;
@@ -45,6 +46,11 @@ export class Backdrop {
   ) {
     this.c = canvas.getContext('2d')!;
     this.fromPlace = place;
+    for (const { id, art } of PLACES) {
+      const image = new Image();
+      image.src = art;
+      this.paintings.set(id, image);
+    }
   }
 
   start(): void {
@@ -112,6 +118,26 @@ export class Backdrop {
 
   private drawPlace(place: PlaceStyle, now: number): void {
     const { c, width, height, ground } = this;
+    const painting = this.paintings.get(place.id)!;
+    if (painting.complete && painting.naturalWidth > 0) {
+      // The lowest part of the painting hides behind the ground.
+      const scale = Math.max(width / painting.naturalWidth, ground / (painting.naturalHeight * 0.88));
+      const w = painting.naturalWidth * scale;
+      const h = painting.naturalHeight * scale;
+      c.drawImage(painting, (width - w) / 2, ground - h * 0.88, w, h);
+    } else {
+      this.drawHills(place);
+    }
+
+    c.fillStyle = place.ground;
+    c.fillRect(0, ground, width, height - ground);
+    c.fillStyle = place.edge;
+    c.fillRect(0, ground, width, 9);
+    if (place.id === 'grass') this.drawGrass(place.edge, now / 1000);
+  }
+
+  private drawHills(place: PlaceStyle): void {
+    const { c, width, height, ground } = this;
     const sky = c.createLinearGradient(0, 0, 0, ground);
     sky.addColorStop(0, place.skyTop);
     sky.addColorStop(1, place.skyLow);
@@ -129,12 +155,6 @@ export class Backdrop {
       c.fillStyle = color;
       c.fill();
     });
-
-    c.fillStyle = place.ground;
-    c.fillRect(0, ground, width, height - ground);
-    c.fillStyle = place.edge;
-    c.fillRect(0, ground, width, 9);
-    if (place.id === 'grass') this.drawGrass(place.edge, now / 1000);
   }
 
   private drawGrass(color: string, t: number): void {
