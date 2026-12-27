@@ -1,9 +1,8 @@
 import * as Phaser from 'phaser';
 import { testHill } from '../levels/testHill';
-import { jumpVelocity } from '../sim/aim';
 import { AimInput, type AimSource } from '../sim/aimInput';
-import { BALL_RADIUS, BASE_JUMP_SPEED, PIXELS_PER_METER as PPM, type Dir } from '../sim/constants';
-import { predictPath, visiblePath, type Difficulty } from '../sim/preview';
+import { BALL_RADIUS, PIXELS_PER_METER as PPM, type Dir } from '../sim/constants';
+import { dashes, visiblePath, type Difficulty } from '../sim/preview';
 import { BallWorld } from '../sim/world';
 
 /** Height of the world shown on screen, in meters. */
@@ -49,7 +48,7 @@ export class PlayScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     this.sim.advance(delta);
-    if (!this.sim.canJump()) this.aim.cancel();
+    this.aim.update(performance.now(), { settled: this.sim.settled, canJump: this.sim.canJump() });
 
     const p = this.sim.drawPosition;
     this.ball.setPosition(p.x * PPM, -p.y * PPM);
@@ -61,18 +60,20 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private addInput(): void {
-    const start = (source: AimSource, dir: Dir) =>
-      this.aim.press(source, dir, performance.now(), this.sim.canJump());
+    const start = (source: AimSource, dir: Dir) => this.aim.press(source, dir);
     const finish = (source: AimSource) => {
       const shot = this.aim.release(source, performance.now());
       if (shot) this.sim.jump(shot.angleDeg, shot.dir);
     };
 
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (pointer.button !== 0) return;
       const at = pointer.positionToCamera(this.cameras.main) as Phaser.Math.Vector2;
       start('pointer', at.x < this.ball.x ? -1 : 1);
     });
-    this.input.on('pointerup', () => finish('pointer'));
+    this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      if (pointer.button === 0) finish('pointer');
+    });
     this.input.on('pointerupoutside', () => finish('pointer'));
 
     const keys = this.input.keyboard!;
@@ -130,24 +131,26 @@ export class PlayScene extends Phaser.Scene {
 
   private drawGuide(): void {
     this.guide.clear();
+    if (this.aim.waiting) {
+      // A press is held: show it was noticed while the ball settles.
+      this.guide.lineStyle(3, 0xffffff, 0.5);
+      this.guide.strokeCircle(this.ball.x, this.ball.y, BALL_RADIUS * PPM * 1.5);
+    }
     const aim = this.aim.current(performance.now());
     if (!aim) return;
 
-    const from = this.sim.position;
-    const v = jumpVelocity(aim.angleDeg, aim.dir, BASE_JUMP_SPEED);
-    const tip = { x: from.x + (v.x / BASE_JUMP_SPEED) * 1.5, y: from.y + (v.y / BASE_JUMP_SPEED) * 1.5 };
+    const { x, y } = this.ball;
+    const a = (aim.angleDeg * Math.PI) / 180;
+    const tip = { x: x + Math.cos(a) * aim.dir * 1.5 * PPM, y: y - Math.sin(a) * 1.5 * PPM };
     this.guide.lineStyle(6, 0xffffff);
-    this.guide.lineBetween(from.x * PPM, -from.y * PPM, tip.x * PPM, -tip.y * PPM);
+    this.guide.lineBetween(x, y, tip.x, tip.y);
     this.guide.fillStyle(0xffffff);
-    this.guide.fillCircle(tip.x * PPM, -tip.y * PPM, 7);
+    this.guide.fillCircle(tip.x, tip.y, 7);
 
-    const path = visiblePath(predictPath(from, v, testHill.ground), this.difficulty);
+    if (this.difficulty === 'hard') return;
     this.guide.lineStyle(4, 0xffd166);
-    // Three steps drawn, three skipped: one dash each.
-    for (let i = 0; i + 3 < path.length; i += 6) {
-      const a = path[i];
-      const b = path[i + 3];
-      this.guide.lineBetween(a.x * PPM, -a.y * PPM, b.x * PPM, -b.y * PPM);
+    for (const [from, to] of dashes(visiblePath(this.sim.predict(aim.angleDeg, aim.dir), this.difficulty))) {
+      this.guide.lineBetween(from.x * PPM, -from.y * PPM, to.x * PPM, -to.y * PPM);
     }
   }
 

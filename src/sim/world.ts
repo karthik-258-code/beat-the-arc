@@ -11,6 +11,13 @@ const GRACE_STEPS = Math.round(CONTACT_GRACE_MS / 1000 / STEP);
 const HOLD_SLOPE_DEG = 20;
 const REST_SPEED = 0.25;
 const REST_STEPS = 10;
+/** Unbroken contact needed before a new aim can start, so it does not flicker between bounces. */
+const SETTLE_STEPS = 6;
+const MAX_PREVIEW_STEPS = 600;
+/** Contacts this soon after launch are the ball scraping off a slope or wall it leans on. */
+const LAUNCH_STEPS = 10;
+/** A launch that never leaves the ground is only previewed this far. */
+const MAX_PREVIEW_ROLL_STEPS = 30;
 
 export class BallWorld {
   jumps = 0;
@@ -23,6 +30,7 @@ export class BallWorld {
   private stepsSinceContact = Infinity;
   private stepsSinceJump = Infinity;
   private slowSteps = 0;
+  private contactSteps = 0;
   private lastRest: Vec;
   private previous: Vec;
 
@@ -81,15 +89,49 @@ export class BallWorld {
     return this.resting || this.stepsSinceContact <= GRACE_STEPS;
   }
 
+  /** On the ground and no longer bouncing. */
+  get settled(): boolean {
+    return this.resting || this.contactSteps >= SETTLE_STEPS;
+  }
+
   jump(angleDeg: number, dir: Dir): boolean {
     if (!this.canJump()) return false;
+    this.launch(angleDeg, dir);
+    this.jumps++;
+    return true;
+  }
+
+  /**
+   * Where a jump would take the ball, one point per step, ending at the first contact after
+   * it leaves the ground. It runs a copy of the real physics, so it cannot drift from it.
+   */
+  predict(angleDeg: number, dir: Dir): Vec[] {
+    const copy = new BallWorld({ ...this.level, spawn: this.position });
+    copy.ball.setAngle(this.ball.getAngle());
+    copy.ball.setAngularVelocity(this.ball.getAngularVelocity());
+    copy.launch(angleDeg, dir);
+
+    const path = [this.position];
+    let airborne = false;
+    for (let i = 0; i < MAX_PREVIEW_STEPS; i++) {
+      copy.step();
+      if (copy.stepsSinceJump === Infinity) break; // fell off and was returned
+      path.push(copy.position);
+      const touching = copy.groundNormal() !== null;
+      if (airborne && touching) break;
+      if (!touching && i >= LAUNCH_STEPS) airborne = true;
+      if (!airborne && i >= MAX_PREVIEW_ROLL_STEPS) break;
+    }
+    return path;
+  }
+
+  private launch(angleDeg: number, dir: Dir): void {
     const v = jumpVelocity(angleDeg, dir, BASE_JUMP_SPEED);
     this.wake();
     this.ball.setLinearVelocity(new Vec2(v.x, v.y));
     this.stepsSinceContact = Infinity;
     this.stepsSinceJump = 0;
-    this.jumps++;
-    return true;
+    this.contactSteps = 0;
   }
 
   private step(): void {
@@ -108,6 +150,7 @@ export class BallWorld {
     // Just after a jump the old contact can linger; it must not allow a second jump.
     const touching = this.stepsSinceJump > GRACE_STEPS && this.groundSlope() !== null;
     this.stepsSinceContact = touching ? 0 : this.stepsSinceContact + 1;
+    this.contactSteps = touching ? this.contactSteps + 1 : 0;
     if (this.resting) return;
 
     const slow = this.ball.getLinearVelocity().length() < REST_SPEED;

@@ -1,8 +1,6 @@
 import { expect, test } from 'vitest';
 import { testHill, type Level } from '../src/levels/testHill';
-import { jumpVelocity } from '../src/sim/aim';
 import { BALL_RADIUS, BASE_JUMP_SPEED, STEP } from '../src/sim/constants';
-import { predictPath } from '../src/sim/preview';
 import { BallWorld } from '../src/sim/world';
 
 const MS = STEP * 1000;
@@ -24,18 +22,59 @@ const slope = (deg: number): Level => {
   };
 };
 
-test('preview matches the real flight', () => {
-  for (let angle = 10; angle <= 85; angle += 5) {
-    const w = settled(testHill);
-    const path = predictPath(w.position, jumpVelocity(angle, 1, BASE_JUMP_SPEED), testHill.ground);
-    expect(path.length).toBeGreaterThan(5);
-    expect(w.jump(angle, 1)).toBe(true);
-    // The last predicted point is the contact itself, where the real ball already reacts.
-    for (const p of path.slice(0, -1)) {
-      w.advance(MS);
-      expect(Math.hypot(w.position.x - p.x, w.position.y - p.y)).toBeLessThan(0.02);
+test('preview matches the real flight from anywhere on the hill', () => {
+  const misses: string[] = [];
+  for (let x = -9; x <= 53; x += 0.7) {
+    if (x > 32.5 && x < 39.5) continue; // the gap
+    const start = new BallWorld({ ...testHill, spawn: { x, y: 12 } });
+    run(start, 5000);
+    const spawn = start.position;
+    for (const dir of [1, -1] as const) {
+      for (let angle = 10; angle <= 85; angle += 15) {
+        const w = new BallWorld({ ...testHill, spawn });
+        run(w, 400);
+        const path = w.predict(angle, dir);
+        w.jump(angle, dir);
+        for (const p of path.slice(1)) {
+          w.advance(MS);
+          if (Math.hypot(w.position.x - p.x, w.position.y - p.y) > 0.02) {
+            misses.push(`x=${x.toFixed(1)} angle=${angle} dir=${dir}`);
+            break;
+          }
+        }
+      }
     }
   }
+  expect(misses).toEqual([]);
+});
+
+test('preview matches while the ball is rolling', () => {
+  const w = settled(testHill);
+  w.jump(30, 1);
+  for (let i = 0; i < 300 && !w.settled; i++) w.advance(MS);
+  expect(w.settled).toBe(true);
+  expect(Math.hypot(w.velocity.x, w.velocity.y)).toBeGreaterThan(0.5);
+  const path = w.predict(50, 1);
+  w.jump(50, 1);
+  for (const p of path.slice(1)) {
+    w.advance(MS);
+    expect(Math.hypot(w.position.x - p.x, w.position.y - p.y)).toBeLessThan(0.02);
+  }
+});
+
+test('preview shows a full flight when leaning on a steep face', () => {
+  const w = new BallWorld({ ...testHill, spawn: { x: 15.7, y: 2.4 } });
+  run(w, 2500);
+  const path = w.predict(60, 1);
+  expect(path.length).toBeGreaterThan(15);
+  expect(Math.max(...path.map((p) => p.y)) - w.position.y).toBeGreaterThan(1.5);
+});
+
+test('predicting does not change the ball', () => {
+  const w = settled(testHill);
+  const before = [w.position, w.velocity, w.jumps, w.resting];
+  w.predict(45, 1);
+  expect([w.position, w.velocity, w.jumps, w.resting]).toEqual(before);
 });
 
 test('cannot jump in the air', () => {
