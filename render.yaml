@@ -1,0 +1,13 @@
+# Settings for hosting the game on Render: one free server for the page and the rooms.
+services:
+  - type: web
+    name: beat-the-arc
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 22.24.0
