@@ -16,25 +16,39 @@ const field = (powerups: GoalLevel['powerups'] = []): GoalLevel => ({
 const holding = (id: PowerupId) => {
   const r = new LevelRun(field([{ id, x: 0, y: 0.5 }]), SURFACES.grass);
   go(r, 500);
-  expect(r.held).toBe(id);
+  expect(r.count(id)).toBe(1);
   return r;
 };
 
-test('touching a powerup picks it up once, and a new one replaces it', () => {
-  const r = new LevelRun(field([{ id: 'rewind', x: 0, y: 0.5 }, { id: 'double', x: 0, y: 3 }]), SURFACES.grass);
+test('powerups stack: different ones side by side, the same one counted', () => {
+  const spots = [{ id: 'rewind', x: 0, y: 0.5 }, { id: 'double', x: 0, y: 3 }, { id: 'rewind', x: 0, y: 2 }] as const;
+  const r = new LevelRun(field([...spots]), SURFACES.grass, undefined, 'double');
+  expect(r.count('double')).toBe(1); // the one picked before the run
   go(r, 300);
-  expect(r.held).toBe('rewind');
+  expect(r.count('rewind')).toBe(1);
   r.world.jump(90, 1);
   go(r, 2500);
-  expect(r.held).toBe('double');
-  expect(r.takenPowerups.size).toBe(2);
+  expect([r.count('rewind'), r.count('double'), r.takenPowerups.size]).toEqual([2, 2, 3]);
+  expect(r.use('rewind')).toBe(true);
+  expect([r.count('rewind'), r.count('double')]).toEqual([1, 2]);
+  expect(r.use('powerball')).toBe(false); // not held
+});
+
+test('two powers can be ready at once, but the same one is not wasted twice', () => {
+  const r = new LevelRun(field([{ id: 'powerball', x: 0, y: 0.5 }, { id: 'superBounce', x: 0, y: 0.5 }]), SURFACES.grass, undefined, 'powerball');
+  go(r, 300);
+  expect(r.use('powerball')).toBe(true);
+  expect(r.use('powerball')).toBe(false);
+  expect(r.count('powerball')).toBe(1);
+  expect(r.use('superBounce')).toBe(true);
+  expect([r.world.powerArmed, r.world.bounceArmed]).toEqual([true, true]);
 });
 
 test('powerball makes one jump go farther, and the preview shows it', () => {
   const r = holding('powerball');
   const normal = r.world.predict(45, 1).at(-1)!.x;
-  expect(r.use()).toBe(true);
-  expect(r.held).toBeNull();
+  expect(r.use('powerball')).toBe(true);
+  expect(r.count('powerball')).toBe(0);
   const path = r.world.predict(45, 1);
   expect(path.at(-1)!.x).toBeGreaterThan(normal * 1.3);
   r.world.jump(45, 1);
@@ -49,7 +63,7 @@ test('powerball makes one jump go farther, and the preview shows it', () => {
 test('double jump works once in the air and does not count as a jump', () => {
   const r = holding('double');
   expect(r.doubleJump(1)).toBe(false); // on the ground it is kept
-  expect(r.held).toBe('double');
+  expect(r.count('double')).toBe(1);
   r.world.jump(60, 1);
   go(r, 500);
   expect(r.doubleJump(-1)).toBe(true);
@@ -61,12 +75,12 @@ test('double jump works once in the air and does not count as a jump', () => {
 
 test('rewind goes back to where the last jump started, even after coming to rest', () => {
   const r = holding('rewind');
-  expect(r.use()).toBe(false); // nothing to go back to yet
+  expect(r.use('rewind')).toBe(false); // nothing to go back to yet
   r.world.jump(45, 1);
   go(r, 6000);
   expect(r.world.resting).toBe(true);
   expect(r.world.position.x).toBeGreaterThan(5);
-  expect(r.use()).toBe(true);
+  expect(r.use('rewind')).toBe(true);
   expect(Math.abs(r.world.position.x)).toBeLessThan(0.1);
   expect(r.world.canJump()).toBe(true);
   expect(r.world.jumps).toBe(1);
@@ -74,7 +88,7 @@ test('rewind goes back to where the last jump started, even after coming to rest
 
 test('super bounce throws the ball back up once', () => {
   const r = holding('superBounce');
-  r.use();
+  r.use('superBounce');
   r.world.jump(80, 1);
   const peaks: number[] = [];
   let last = 0;
@@ -92,12 +106,12 @@ test('super bounce throws the ball back up once', () => {
 
 test('super speed adds speed the way the ball is moving, and is kept while still', () => {
   const r = holding('superSpeed');
-  expect(r.use()).toBe(false);
-  expect(r.held).toBe('superSpeed');
+  expect(r.use('superSpeed')).toBe(false);
+  expect(r.count('superSpeed')).toBe(1);
   r.world.jump(45, -1);
   go(r, 200);
   const before = r.world.velocity;
-  expect(r.use()).toBe(true);
+  expect(r.use('superSpeed')).toBe(true);
   const after = r.world.velocity;
   expect(Math.hypot(after.x, after.y)).toBeGreaterThan(Math.hypot(before.x, before.y) + 5);
   expect(Math.atan2(after.y, after.x)).toBeCloseTo(Math.atan2(before.y, before.x), 5);

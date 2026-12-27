@@ -12,7 +12,9 @@ import { SURFACES, type Surface } from '../sim/surface';
 import { BallWorld } from '../sim/world';
 import { applyUpgrades, type UpgradeLevels } from '../sim/upgrades';
 import { ballById, type BallId } from '../theme/balls';
-import { icon, POWERUPS } from '../theme/icons';
+import type { Side } from '../menu/Menu';
+import type { PowerupId } from '../sim/powerups';
+import { icon, POWER_ORDER, POWERUPS } from '../theme/icons';
 import { placeById, type PlaceId, type PlaceStyle } from '../theme/places';
 
 /** At least this much of the world is shown each way, in meters. */
@@ -41,9 +43,12 @@ export type SceneSetup = {
   level: GoalLevel | null;
   number: number;
   upgrades: UpgradeLevels;
-  /** Coins and jumps from earlier levels of this run. */
-  coins: number;
-  jumps: number;
+  /** Coins spent on upgrades that come off this level's score. */
+  owed: number;
+  /** The power this run starts with. */
+  power: PowerupId;
+  /** Screen edge for the power buttons. */
+  side: Side;
 };
 
 export class PlayScene extends Phaser.Scene {
@@ -61,10 +66,12 @@ export class PlayScene extends Phaser.Scene {
   private info!: HTMLElement;
   private hint!: HTMLElement;
   private lesson!: HTMLElement;
-  private powerButton!: HTMLButtonElement;
+  private powers!: HTMLElement;
+  /** What the power buttons show now, to rebuild them only on a change. */
+  private powersShown = '';
   private finished = false;
   private pressed: { at: number; dir: Dir; inAir: boolean } | null = null;
-  /** Why a powerup could not be used, shown for a moment. */
+  /** News about a power, shown for a moment. */
   private notice: { text: string; until: number } | null = null;
   private setup!: SceneSetup;
   private place!: PlaceStyle;
@@ -83,7 +90,7 @@ export class PlayScene extends Phaser.Scene {
     const { surface, ball } = applyUpgrades(setup.upgrades, SURFACES[setup.place]);
     this.surface = surface;
     this.tutorial = setup.level ? null : new Tutorial();
-    this.run = setup.level && new LevelRun(setup.level, surface, ball);
+    this.run = setup.level && new LevelRun(setup.level, surface, ball, setup.power);
     this.level = this.run?.level ?? testHill;
     this.finished = false;
     this.pressed = null;
@@ -130,7 +137,7 @@ export class PlayScene extends Phaser.Scene {
     this.hud.toggleAttribute('data-holding', holding);
     this.hud.toggleAttribute('data-learned', this.tutorial?.step === 'done');
     setText(this.hint, this.hintText(holding && !touch));
-    this.showPowerup();
+    this.showPowers();
     this.showStats();
     if (this.tutorial) setText(this.lesson, LESSONS[this.tutorial.step][touch ? 'touch' : 'keys']);
   }
@@ -138,9 +145,8 @@ export class PlayScene extends Phaser.Scene {
   private hintText(canEscape: boolean): string {
     if (canEscape) return 'Press Esc to cancel';
     if (this.notice && this.notice.until > performance.now()) return this.notice.text;
-    if (this.sim.powerArmed) return 'Powerball ready for your next jump';
-    if (this.sim.bounceArmed) return 'Super bounce ready for your next landing';
-    return '';
+    const on = this.armed().map((id) => POWERUPS[id].name);
+    return on.length ? `${on.join(' and ')} on` : '';
   }
 
   private showStats(): void {
@@ -149,35 +155,40 @@ export class PlayScene extends Phaser.Scene {
       setText(this.info, `Jumps ${this.sim.jumps}`);
       return;
     }
-    const coins = setup.coins + run.coins;
-    const jumps = setup.jumps + this.sim.jumps;
-    const stats = { level: setup.number, coins, jumps, time: Math.ceil(run.secondsLeft), score: levelScore(coins, jumps) };
+    const { coins } = run;
+    const { jumps } = this.sim;
+    const stats = {
+      level: setup.number, coins, jumps, time: Math.ceil(run.secondsLeft), score: levelScore(coins - setup.owed, jumps),
+    };
     for (const [name, value] of Object.entries(stats)) {
       setText(this.info.querySelector(`[data-stat=${name}]`)!, String(value));
     }
     this.info.toggleAttribute('data-hurry', run.secondsLeft <= 10);
   }
 
-  private showPowerup(): void {
-    const held = (!this.finished && this.run?.held) || null;
-    if ((this.powerButton.dataset.id ?? null) === held) return;
-    this.powerButton.hidden = held === null;
-    if (held === null) {
-      delete this.powerButton.dataset.id;
-      return;
-    }
-    const { name, color: fill, path } = POWERUPS[held];
-    this.powerButton.dataset.id = held;
-    this.powerButton.style.setProperty('--power', fill);
-    const how = held === 'double' ? ['Space in the air', 'Tap in the air'] : ['Space', 'Tap here'];
-    this.powerButton.innerHTML =
-      `${icon(path)}<span>${name}</span><small class="for-keys">${how[0]}</small><small class="for-touch">${how[1]}</small>`;
+  /** Powers switched on and waiting for the next jump or landing. */
+  private armed(): PowerupId[] {
+    return [...(this.sim.powerArmed ? ['powerball' as const] : []), ...(this.sim.bounceArmed ? ['superBounce' as const] : [])];
   }
 
-  private usePowerup(): void {
-    const held = this.run?.held;
-    if (!held || this.finished || this.run?.use()) return;
-    this.notice = { text: POWERUPS[held].whyNot, until: performance.now() + 1800 };
+  private showPowers(): void {
+    const { run } = this;
+    const held = run && !this.finished ? POWER_ORDER.filter((id) => run.count(id) > 0) : [];
+    const shown = held.map((id) => `${id}${run!.count(id)}`).join();
+    if (shown === this.powersShown) return;
+    this.powersShown = shown;
+    this.powers.innerHTML = held.map((id) => {
+      const { name, color: fill, path } = POWERUPS[id];
+      const count = run!.count(id);
+      return `<button type="button" tabindex="-1" data-power="${id}" style="--power:${fill}" aria-label="${name}, ${count}">
+        ${icon(path, 32)}<kbd>${POWER_ORDER.indexOf(id) + 1}</kbd>${count > 1 ? `<b>${count}</b>` : ''}</button>`;
+    }).join('');
+  }
+
+  private usePower(id: PowerupId): void {
+    const { run } = this;
+    if (!run || this.finished || !run.count(id) || run.use(id)) return;
+    this.notice = { text: POWERUPS[id].whyNot, until: performance.now() + 1800 };
   }
 
   private finish(run: LevelRun): void {
@@ -235,9 +246,8 @@ export class PlayScene extends Phaser.Scene {
         if (heldKey) return;
         heldKey = event.key;
         start('key', event.key === 'ArrowLeft' ? -1 : 1);
-      } else if (event.key === ' ') {
-        event.preventDefault();
-        this.usePowerup();
+      } else if (POWER_ORDER[Number(event.key) - 1]) {
+        this.usePower(POWER_ORDER[Number(event.key) - 1]);
       } else if (event.key === 'Escape') {
         this.cancelJump();
       }
@@ -320,11 +330,10 @@ export class PlayScene extends Phaser.Scene {
       this.guide.lineStyle(1.25, 0xffffff, 0.6);
       this.guide.strokeCircle(this.ball.x, this.ball.y, BALL_RADIUS * PPM * 1.5);
     }
-    const armed = this.sim.powerArmed ? 'powerball' : this.sim.bounceArmed ? 'superBounce' : null;
-    if (armed) {
-      this.guide.lineStyle(3, color(POWERUPS[armed].color));
-      this.guide.strokeCircle(this.ball.x, this.ball.y, BALL_RADIUS * PPM * 1.25);
-    }
+    this.armed().forEach((id, i) => {
+      this.guide.lineStyle(3, color(POWERUPS[id].color));
+      this.guide.strokeCircle(this.ball.x, this.ball.y, BALL_RADIUS * PPM * (1.25 + i * 0.25));
+    });
     const aim = this.aim.current(performance.now());
     if (!aim) return;
 
@@ -364,16 +373,20 @@ export class PlayScene extends Phaser.Scene {
       <div class="hud-lesson" aria-live="polite"></div>
       <button type="button" class="hud-home">Menu</button>
       <button type="button" class="hud-next">Choose a level</button>
-      <button type="button" class="hud-power" tabindex="-1" hidden></button>`;
+      <div class="hud-powers" data-side="${this.setup.side}"></div>`;
     // Until the first press, guess from the device. After that, follow what the player uses.
     this.hud.toggleAttribute('data-touch', matchMedia('(pointer: coarse)').matches);
     document.body.append(this.hud);
     this.info = this.hud.querySelector('.hud-info')!;
     this.hint = this.hud.querySelector('.hud-hint')!;
     this.lesson = this.hud.querySelector('.hud-lesson')!;
-    this.powerButton = this.hud.querySelector('.hud-power')!;
+    this.powers = this.hud.querySelector('.hud-powers')!;
+    this.powersShown = '';
     // On press, not click: a second finger must work while the first one is aiming.
-    this.powerButton.addEventListener('pointerdown', () => this.usePowerup());
+    this.powers.addEventListener('pointerdown', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLElement>('[data-power]');
+      if (button) this.usePower(button.dataset.power as PowerupId);
+    });
     this.hud.querySelector('.hud-home')!.addEventListener('click', () => this.game.events.emit('menu'));
     this.hud.querySelector('.hud-next')!.addEventListener('click', () => this.game.events.emit('menu', 'levels'));
   }

@@ -8,22 +8,10 @@
 .flow-panel p { margin: 0 0 12px; }
 .flow-panel button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
 .flow-panel button:focus-visible, .flow-panel input:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
-.wallet { display: flex; gap: 28px; font: 400 24px/1.2 'Titan One', system-ui, sans-serif; }
-.shop { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
-.flow-panel .shop button {
-  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px 10px; border-radius: 12px;
-  background: var(--card); color: var(--card-ink); font-size: 15px; line-height: 1.2;
-}
-.shop b { font-size: 18px; }
-.shop .price { margin-top: 8px; padding: 3px 12px; border-radius: 99px; background: var(--ball); color: var(--ball-ink); }
-.shop [aria-disabled='true'] { cursor: not-allowed; }
-.shop [aria-disabled='true'] .price { background: color-mix(in srgb, var(--card-ink) 18%, transparent); color: var(--card-ink); }
-.pips i[data-on] { background: var(--card-ink); }
 .flow-panel .go {
   padding: 12px 22px 14px; border-radius: 16px; background: var(--ball); color: var(--ball-ink);
   font: 400 22px 'Titan One', system-ui, sans-serif; box-shadow: 0 6px 0 var(--ball-dark);
 }
-.flow-panel > .go { display: block; width: 100%; margin-bottom: 4px; }
 .flow-panel .go:disabled { opacity: .55; cursor: not-allowed; }
 .flow-panel dl { margin: 0 0 14px; }
 .flow-panel dl div { display: flex; justify-content: space-between; padding: 3px 0; }
@@ -56,14 +44,13 @@
 .board-window .one-board h3 { font-size: 1.6em; }
 
 @media (max-width: 560px) {
-  .shop { grid-template-columns: 1fr 1fr; }
   .flow-panel { padding: 18px 16px 22px; }
+  .panel-actions { flex-wrap: wrap; }
+  .panel-actions .quiet { flex: 1; }
+  .panel-actions .go { flex-basis: 100%; order: -1; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
   .flow-panel { padding: 12px 18px 16px; font-size: 15px; }
   .flow-panel h2 { font-size: 22px; }
   .flow-panel p { margin-bottom: 6px; }
-  .wallet { font-size: 19px; }
-  .shop { margin-bottom: 10px; }
-  .flow-panel .shop button { padding: 6px; }
 }

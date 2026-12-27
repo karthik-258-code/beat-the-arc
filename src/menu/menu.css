@@ -58,6 +58,7 @@
 
 .menu-top { position: relative; display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; }
 .menu .board-button { min-height: 48px; padding: 8px 18px; border: 0; border-radius: 14px; background: var(--panel-deep); font-size: 17px; }
+.wallet { padding: 7px 18px; border-radius: 99px; background: rgb(16 26 43 / .78); color: #fff; font-size: 18px; white-space: nowrap; }
 .menu .tutorial-button { font-size: 18px; padding: 11px 20px 13px; border-radius: 14px; }
 .menu .poke { position: absolute; border: 0; border-radius: 50%; background: none; }
 
@@ -103,7 +104,6 @@
   grid-column: 1; min-width: 0; display: flex; gap: 12px; padding: 14px;
   border-radius: 0 16px 16px; background: var(--panel-deep); overflow-x: auto; transition: background .4s;
 }
-.panel[data-tab='upgrades'] { flex-wrap: wrap; gap: 6px 12px; }
 .menu .card {
   flex: 1 0 104px; max-width: 170px; min-height: 124px; padding: 10px 8px; border: 0; border-radius: 12px;
   display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px;
@@ -121,12 +121,19 @@
 .view.grass::before { border-radius: 60% 40% 0 0 / 80% 50% 0 0; }
 .view.canyon::before { clip-path: polygon(0 30%, 22% 30%, 28% 80%, 48% 80%, 54% 5%, 82% 5%, 88% 60%, 100% 60%, 100% 100%, 0 100%); }
 .view.ice::before { clip-path: polygon(0 80%, 20% 25%, 36% 65%, 58% 0, 78% 55%, 88% 35%, 100% 70%, 100% 100%, 0 100%); }
-.card.upgrade { flex-basis: 120px; justify-content: flex-start; gap: 2px; min-height: 0; }
-.card.upgrade b { font-size: 18px; }
-.card.upgrade > span { font-size: 15px; }
+.menu .card.upgrade, .menu .card.power { flex-basis: 112px; justify-content: center; gap: 3px; font-size: 15px; }
+.card.upgrade b, .card.power b { font-size: 17px; }
+.card.power i { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--power); color: #fff; }
+.price { margin-top: 4px; padding: 2px 12px; border-radius: 99px; background: var(--ball); color: var(--ball-ink); }
+.card[aria-disabled='true'] { cursor: not-allowed; }
+.card[aria-disabled='true'] .price { background: color-mix(in srgb, var(--card-ink) 18%, transparent); color: var(--card-ink); }
+.side-choice { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding-left: 4px; }
+.side-choice div { display: flex; gap: 6px; }
+.menu .side-choice button { min-height: 44px; padding: 6px 14px; border: 0; border-radius: 10px; background: var(--panel); }
+.menu .side-choice button[aria-pressed='true'] { background: var(--card); color: var(--card-ink); box-shadow: 0 0 0 4px var(--ball); }
 .pips { display: flex; gap: 5px; margin-top: 6px; }
 .pips i { width: 22px; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--card-ink) 28%, transparent); }
-.empty { flex-basis: 100%; margin: 0; font-size: 15px; }
+.pips i[data-on] { background: var(--card-ink); }
 
 .menu .start {
   grid-area: 2 / 2; align-self: center; min-width: 210px; padding: 26px 34px 30px; border-radius: 24px;
@@ -155,6 +162,8 @@
 .level-note { margin: 0 0 14px; }
 .board-dialog { width: min(980px, calc(100vw - 24px)); }
 .board-body { margin-bottom: 16px; }
+.board-levels { display: flex; gap: 10px; margin-bottom: 14px; }
+.menu .back[aria-pressed='true'] { background: var(--card); color: var(--card-ink); box-shadow: 0 0 0 4px var(--ball); }
 .level-actions { display: flex; gap: 14px; justify-content: space-between; padding-bottom: 6px; }
 .menu .back { padding: 10px 22px; border: 0; border-radius: 14px; background: var(--panel-deep); font-size: 18px; }
 .menu .play { flex: 1; padding: 14px 20px 16px; border-radius: 16px; font-size: 24px; }
@@ -162,13 +171,22 @@
 /* Phone held upright: Start goes under the panel, full width. */
 @media (max-width: 720px) and (orientation: portrait) {
   .shelf { grid-template: auto auto auto / 1fr; padding-inline: 12px; row-gap: 0; }
-  .menu [role='tab'] { flex: 1; justify-content: center; padding-inline: 8px; font-size: 16px; }
+  .menu [role='tab'] { flex: 1 1 auto; justify-content: center; padding-inline: 6px; font-size: 16px; }
+  .menu [role='tab'] svg { display: none; }
   .menu .start { grid-area: 3 / 1; justify-self: stretch; margin: 16px 0 8px; padding: 18px 20px 22px; font-size: 36px; }
   .panel { height: 290px; border-radius: 0 0 16px 16px; }
   .panel[data-tab='ball'] { display: grid; grid-template-columns: repeat(3, 1fr); }
   .panel[data-tab='place'] { display: grid; grid-template-rows: repeat(3, 1fr); gap: 10px; }
   .panel[data-tab='upgrades'] { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .empty { grid-column: 1 / -1; }
+  .menu-top { padding: 14px 12px; }
+  .menu .board-button, .wallet { padding-inline: 12px; font-size: 16px; }
+  .menu .tutorial-button { padding-inline: 14px; font-size: 16px; }
+  .panel[data-tab='powers'] { display: grid; grid-template: 1fr 1fr / repeat(3, 1fr); gap: 10px; padding: 12px; }
+  .menu .card.power { padding: 4px; font-size: 13px; line-height: 1.1; }
+  .card.power b { font-size: 15px; }
+  .card.power i { width: 38px; height: 38px; flex: none; }
+  .side-choice { padding: 0; align-items: center; }
+  .side-choice div { flex-direction: column; align-self: stretch; }
   .menu .card { min-width: 0; min-height: 0; max-width: none; font-size: 15px; }
   .menu .card.place { max-width: none; flex-direction: row; gap: 14px; padding: 8px; font-size: 18px; }
   .menu .card.place .view { flex: 0 0 45%; min-height: 0; }
@@ -185,8 +203,14 @@
   .card canvas { width: 44px; height: 44px; }
   .view { min-height: 44px; }
   .card.upgrade svg { width: 20px; height: 20px; }
-  .panel[data-tab='upgrades'] { flex-wrap: nowrap; }
-  .card.upgrade > span:not(.pips), .empty { display: none; }
+  .menu .card.upgrade, .menu .card.power { flex-basis: 84px; gap: 1px; font-size: 13px; }
+  .menu .card.power { flex-basis: 66px; padding: 4px; }
+  .side-choice { padding: 0; }
+  .menu .side-choice button { padding: 6px 10px; }
+  .card.upgrade b, .card.power b { font-size: 14px; line-height: 1.1; }
+  .card.power i { width: 36px; height: 36px; }
+  .card.power > span, .card.upgrade .effect { display: none; }
+  .pips { margin-top: 2px; }
   .menu .start { min-width: 150px; padding: 16px 20px 20px; font-size: 32px; }
   .levels { padding: 14px 18px; }
   .levels h2 { margin-bottom: 8px; font-size: 22px; }
@@ -229,13 +253,24 @@
   top: 14px; width: 72px; height: 72px; border: 3px solid #fff; border-radius: 50%;
   background: rgb(16 26 43 / .75); color: #fff; font: 30px system-ui, sans-serif;
 }
-.hud-power {
-  bottom: max(18px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
-  min-height: 60px; padding: 8px 22px; border: 3px solid #fff; border-radius: 99px; background: var(--power); color: #fff; font: inherit; white-space: nowrap;
+.hud-powers {
+  bottom: max(18px, env(safe-area-inset-bottom)); display: flex; flex-flow: column-reverse wrap; gap: 10px;
+  max-height: calc(100dvh - 120px); pointer-events: none;
 }
-.hud-power[hidden] { display: none; }
-.hud-power small { font-size: 15px; }
-.hud[data-touch] .hud-power .for-keys, .hud:not([data-touch]) .hud-power .for-touch { display: none; }
+.hud-powers[data-side='left'] { left: max(14px, env(safe-area-inset-left)); }
+/* When a short screen needs a second column, it grows away from the edge. */
+.hud-powers[data-side='right'] { right: max(14px, env(safe-area-inset-right)); flex-wrap: wrap-reverse; }
+.hud-powers button {
+  position: relative; display: grid; place-items: center; width: 68px; height: 68px; padding: 0; border: 3px solid #fff; border-radius: 50%;
+  background: var(--power); color: #fff; pointer-events: auto;
+}
+.hud-powers button:active { transform: scale(.92); }
+.hud-powers kbd, .hud-powers b {
+  position: absolute; min-width: 24px; box-sizing: border-box; padding: 1px 6px; border-radius: 99px; font: 600 16px/22px 'Baloo 2', system-ui, sans-serif;
+}
+.hud-powers kbd { left: -8px; bottom: -6px; background: #101a2b; }
+.hud-powers b { right: -8px; top: -6px; background: #fff; color: #101a2b; }
+.hud[data-touch] .hud-powers kbd { display: none; }
 /* Cancel buttons exist only while a finger is holding an aim. */
 .hud:not([data-holding]) .hud-cancel, .hud:not([data-touch]) .hud-cancel { display: none; }
 .hud[data-holding][data-touch] .hud-home { visibility: hidden; }

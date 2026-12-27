@@ -14,10 +14,13 @@ export const UPGRADES: { id: UpgradeId; name: string; effect: string; path: stri
   { id: 'grip', name: 'Grip', effect: 'Hold steep slopes', path: 'M3 20 21 8M8 11a4 4 0 1 1 6-4' },
 ];
 
-export const POWERUPS: Record<PowerupId, { name: string; color: string; path: string; whyNot: string }> = {
-  powerball: { name: 'Powerball', color: '#c2261d', path: BOLT, whyNot: '' },
-  double: { name: 'Double jump', color: '#1467c0', path: 'M6 12l6-6 6 6M6 19l6-6 6 6', whyNot: 'Double jump works in the air' },
-  rewind: { name: 'Rewind', color: '#6a35c9', path: 'M4 5v6h6M4.5 11a8 8 0 1 1 1.5 6', whyNot: 'Rewind works after your first jump' },
-  superBounce: { name: 'Super bounce', color: '#117a4b', path: 'M5 21h14M12 17V4M7 9l5-5 5 5', whyNot: '' },
-  superSpeed: { name: 'Super speed', color: '#a34a00', path: 'M4 5l7 7-7 7M12 5l7 7-7 7', whyNot: 'Super speed works while the ball moves' },
+export const POWERUPS: Record<PowerupId, { name: string; effect: string; color: string; path: string; whyNot: string }> = {
+  powerball: { name: 'Powerball', effect: 'Next jump goes farther', color: '#c2261d', path: BOLT, whyNot: 'Powerball is already on' },
+  double: { name: 'Double jump', effect: 'Jump again in the air', color: '#1467c0', path: 'M6 12l6-6 6 6M6 19l6-6 6 6', whyNot: 'Double jump works in the air' },
+  rewind: { name: 'Rewind', effect: 'Back to your last jump', color: '#6a35c9', path: 'M4 5v6h6M4.5 11a8 8 0 1 1 1.5 6', whyNot: 'Rewind works after your first jump' },
+  superBounce: { name: 'Super bounce', effect: 'Next landing springs up', color: '#117a4b', path: 'M5 21h14M12 17V4M7 9l5-5 5 5', whyNot: 'Super bounce is already on' },
+  superSpeed: { name: 'Super speed', effect: 'Sudden burst of speed', color: '#a34a00', path: 'M4 5l7 7-7 7M12 5l7 7-7 7', whyNot: 'Super speed works while the ball moves' },
 };
+
+/** Fixed order, so each power always has the same number key: 1 to 5. */
+export const POWER_ORDER = Object.keys(POWERUPS) as PowerupId[];

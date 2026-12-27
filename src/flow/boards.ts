@@ -1,10 +1,13 @@
 import './flow.css';
+import { LEVELS } from '../levels';
 import type { Leaderboard, Score } from '../sim/leaderboard';
 import { SCORES_KEY } from '../sim/leaderboard';
 import type { Difficulty } from '../sim/preview';
 
 const NAMES: Record<Difficulty, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 const RESET_HOLD_MS = 3000;
+/** How long the second screen stays on each level. */
+const TURN_MS = 8000;
 
 const time = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
@@ -15,14 +18,14 @@ function table(difficulty: Difficulty, scores: Score[], highlight?: Score): stri
   return `<section class="one-board"><h3>${NAMES[difficulty]}</h3>${
     rows
       ? `<table><thead><tr><th scope="col">Rank</th><th scope="col">Name</th><th scope="col">Score</th><th scope="col">Jumps</th><th scope="col">Time</th></tr></thead><tbody>${rows}</tbody></table>`
-      : '<p>No scores yet. Finish all three levels to be the first.</p>'
+      : '<p>No scores yet.</p>'
   }</section>`;
 }
 
 /** Initials are checked when saved and when loaded, so they are safe to place in the page. */
-export function boardsHtml(board: Leaderboard, only?: Difficulty, highlight?: Score): string {
+export function boardsHtml(board: Leaderboard, level: number, only?: Difficulty, highlight?: Score): string {
   const shown = only ? [only] : (['easy', 'medium', 'hard'] as const);
-  return `<div class="boards">${shown.map((d) => table(d, board.top(d), highlight)).join('')}</div>`;
+  return `<div class="boards">${shown.map((d) => table(d, board.top(level, d), highlight)).join('')}</div>`;
 }
 
 /** A full window of scores for another monitor. It follows the game window as scores arrive. */
@@ -31,13 +34,24 @@ export function showBoardWindow(board: Leaderboard): void {
   const page = document.createElement('main');
   page.className = 'board-window';
   document.body.append(page);
+  let level = 0;
+  let turn = 0;
   const draw = () => {
-    page.innerHTML = `<h1>Leaderboard</h1>${boardsHtml(board)}`;
+    page.innerHTML = `<h1>Level ${level + 1} leaderboard</h1>${boardsHtml(board, level)}`;
+    clearTimeout(turn);
+    turn = window.setTimeout(() => {
+      level = (level + 1) % LEVELS.length;
+      draw();
+    }, TURN_MS);
   };
   draw();
   addEventListener('storage', (event) => {
     if (event.key !== null && event.key !== SCORES_KEY) return;
+    const before = LEVELS.map((_, i) => boardsHtml(board, i));
     board.reload();
+    // Show the level that just got a new score.
+    const changed = before.findIndex((html, i) => html !== boardsHtml(board, i));
+    if (changed >= 0) level = changed;
     draw();
   });
 

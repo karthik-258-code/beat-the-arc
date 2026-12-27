@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { LEVELS } from '../src/levels';
 import { BALL_RADIUS, STEP } from '../src/sim/constants';
-import { Session } from '../src/sim/session';
+import { Player } from '../src/sim/player';
 import { SURFACES } from '../src/sim/surface';
 import { applyUpgrades, NO_UPGRADES } from '../src/sim/upgrades';
 import { BallWorld } from '../src/sim/world';
@@ -12,40 +12,43 @@ test('every level lasts one minute', () => {
   expect(LEVELS.map((l) => l.seconds)).toEqual([60, 60, 60]);
 });
 
-test('coins and jumps add up over the levels, and spending lowers the score', () => {
-  const s = new Session(0);
-  s.finishLevel({ coins: 6, jumps: 4, seconds: 20 });
-  expect(s.score).toBe(500);
-  expect(s.buy('power')).toBe(true);
-  expect(s.upgrades.power).toBe(1);
-  expect(s.coins).toBe(4);
-  expect(s.score).toBe(300);
-  s.next();
-  expect(s.levelIndex).toBe(1);
-  s.finishLevel({ coins: 5, jumps: 2, seconds: 30 });
-  expect(s.coins).toBe(9);
-  expect(s.jumps).toBe(6);
-  expect(s.seconds).toBe(50);
+test('each win is scored alone, and its coins go into the wallet', () => {
+  const p = new Player();
+  expect(p.finishLevel({ won: true, coins: 6, jumps: 4 })).toBe(500);
+  expect(p.finishLevel({ won: true, coins: 5, jumps: 2 })).toBe(450);
+  expect(p.coins).toBe(11);
+});
+
+test('upgrades come off the next winning score, once', () => {
+  const p = new Player();
+  p.finishLevel({ won: true, coins: 6, jumps: 0 });
+  expect(p.buy('power')).toBe(true);
+  expect([p.coins, p.upgrades.power, p.owed]).toEqual([4, 1, 2]);
+  // Losing on purpose must not wipe out what is owed.
+  expect(p.finishLevel({ won: false, coins: 0, jumps: 3 })).toBe(0);
+  expect(p.owed).toBe(2);
+  expect(p.finishLevel({ won: true, coins: 6, jumps: 0 })).toBe(400);
+  expect(p.owed).toBe(0);
+  expect(p.coins).toBe(10);
+  expect(p.finishLevel({ won: true, coins: 6, jumps: 0 })).toBe(600);
 });
 
 test('cannot buy without enough coins or past the last step', () => {
-  const s = new Session(0);
-  expect(s.buy('grip')).toBe(false);
-  s.finishLevel({ coins: 20, jumps: 0, seconds: 1 });
-  expect([s.buy('grip'), s.buy('grip'), s.buy('grip'), s.buy('grip')]).toEqual([true, true, true, false]);
-  expect(s.coins).toBe(20 - 2 - 3 - 4);
-  expect(s.price('grip')).toBeNull();
+  const p = new Player();
+  expect(p.buy('grip')).toBe(false);
+  p.finishLevel({ won: true, coins: 20, jumps: 0 });
+  expect([p.buy('grip'), p.buy('grip'), p.buy('grip'), p.buy('grip')]).toEqual([true, true, true, false]);
+  expect(p.coins).toBe(20 - 2 - 3 - 4);
+  expect(p.price('grip')).toBeNull();
 });
 
-test('a new run starts clean, and only a run from level 1 is ranked', () => {
-  const s = new Session(0);
-  s.finishLevel({ coins: 9, jumps: 1, seconds: 1 });
-  s.buy('power');
-  const fresh = new Session(0);
-  expect([fresh.coins, fresh.jumps, fresh.upgrades, fresh.levelIndex]).toEqual([0, 0, NO_UPGRADES, 0]);
-  expect(fresh.ranked).toBe(true);
-  expect(new Session(1).ranked).toBe(false);
-  expect(new Session(2).isLast).toBe(true);
+test('a new player starts clean', () => {
+  const p = new Player();
+  p.finishLevel({ won: true, coins: 9, jumps: 1 });
+  p.buy('power');
+  const fresh = new Player();
+  expect([fresh.coins, fresh.owed, fresh.fresh, fresh.upgrades]).toEqual([0, 0, true, NO_UPGRADES]);
+  expect(p.fresh).toBe(false);
 });
 
 test('each upgrade does its job', () => {

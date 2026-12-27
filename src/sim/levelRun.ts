@@ -23,12 +23,13 @@ export class LevelRun {
   readonly level: GoalLevel;
   readonly taken = new Set<number>();
   readonly takenPowerups = new Set<number>();
-  /** The one powerup the ball is carrying. */
-  held: PowerupId | null = null;
+  /** Powers the ball is carrying, and how many of each. */
+  private readonly held = new Map<PowerupId, number>();
   status: RunStatus = 'playing';
   private steps = 0;
 
-  constructor(level: GoalLevel, surface: Surface, ball: BallStats = BASE_BALL) {
+  constructor(level: GoalLevel, surface: Surface, ball: BallStats = BASE_BALL, starter?: PowerupId) {
+    if (starter) this.held.set(starter, 1);
     this.level = level;
     this.world = new BallWorld(level, surface, ball);
     this.world.afterStep = () => this.afterStep();
@@ -38,26 +39,30 @@ export class LevelRun {
     if (this.status === 'playing') this.world.advance(frameMs);
   }
 
-  /** Uses the held powerup. Returns false, and keeps it, when it would do nothing now. */
-  use(): boolean {
-    if (this.status !== 'playing' || !this.held) return false;
+  count(id: PowerupId): number {
+    return this.held.get(id) ?? 0;
+  }
+
+  /** Uses one held power. Returns false, and keeps it, when it would do nothing now. */
+  use(id: PowerupId): boolean {
+    if (this.status !== 'playing' || !this.count(id)) return false;
     const { world } = this;
     const used = {
-      powerball: () => (world.powerArmed = true),
-      superBounce: () => (world.bounceArmed = true),
+      powerball: () => !world.powerArmed && (world.powerArmed = true),
+      superBounce: () => !world.bounceArmed && (world.bounceArmed = true),
       superSpeed: () => world.burst(),
       rewind: () => world.rewind(),
       double: () => world.airJump(DOUBLE_JUMP_ANGLE, world.velocity.x < 0 ? -1 : 1),
-    }[this.held]();
-    if (used) this.held = null;
+    }[id]();
+    if (used) this.held.set(id, this.count(id) - 1);
     return used;
   }
 
   /** The second tap of a double jump: jumps again toward the side that was tapped. */
   doubleJump(dir: Dir): boolean {
-    if (this.status !== 'playing' || this.held !== 'double') return false;
+    if (this.status !== 'playing' || !this.count('double')) return false;
     if (!this.world.airJump(DOUBLE_JUMP_ANGLE, dir)) return false;
-    this.held = null;
+    this.held.set('double', this.count('double') - 1);
     return true;
   }
 
@@ -83,7 +88,7 @@ export class LevelRun {
     this.level.powerups.forEach((spot, i) => {
       if (this.takenPowerups.has(i) || !this.touches(spot, POWERUP_RADIUS)) return;
       this.takenPowerups.add(i);
-      this.held = spot.id;
+      this.held.set(spot.id, this.count(spot.id) + 1);
     });
     if (this.touches(this.level.star, STAR_RADIUS)) this.status = 'won';
     else if (this.secondsLeft <= 1e-9) this.status = 'lost';

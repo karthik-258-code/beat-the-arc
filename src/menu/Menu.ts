@@ -2,22 +2,38 @@ import { boardsHtml } from '../flow/boards';
 import { LEVELS } from '../levels';
 import type { Leaderboard } from '../sim/leaderboard';
 import type { Difficulty } from '../sim/preview';
+import type { Player } from '../sim/player';
+import type { PowerupId } from '../sim/powerups';
+import type { UpgradeId } from '../sim/upgrades';
 import { ballById, BALLS, type BallId } from '../theme/balls';
 import { drawBall } from '../theme/drawBall';
-import { icon, UPGRADES } from '../theme/icons';
+import { icon, POWER_ORDER, POWERUPS, UPGRADES } from '../theme/icons';
 import { placeById, PLACES, type PlaceId } from '../theme/places';
 import { Backdrop } from './Backdrop';
 
-export type GameChoice = { ball: BallId; place: PlaceId; difficulty: Difficulty; tutorial: boolean; level: number };
-type Tab = 'ball' | 'place' | 'upgrades';
+export type Side = 'left' | 'right';
+export type GameChoice = {
+  ball: BallId;
+  place: PlaceId;
+  difficulty: Difficulty;
+  tutorial: boolean;
+  level: number;
+  /** The power every run starts with. */
+  power: PowerupId;
+  /** Screen edge for the power buttons. */
+  side: Side;
+};
+type Tab = 'ball' | 'place' | 'powers' | 'upgrades';
 
 const TABS: { id: Tab; name: string; icon: string }[] = [
   { id: 'ball', name: 'Ball', icon: icon('M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M4 8c5 3 11 3 16 0M4 16c5-3 11-3 16 0') },
   { id: 'place', name: 'Place', icon: icon('M2 20 9 7l5 8 3-5 5 10z') },
+  { id: 'powers', name: 'Powers', icon: icon('M13 2 5 14h6l-1 8 9-13h-6z') },
   { id: 'upgrades', name: 'Upgrades', icon: icon('M12 20V5M5 12l7-7 7 7') },
 ];
 
 const UNLOCKED_KEY = 'ball-game.unlocked.v1';
+const SIDE_KEY = 'ball-game.side.v1';
 
 const PATH_HELP: { id: Difficulty; name: string; note: string }[] = [
   { id: 'easy', name: 'Easy', note: 'Full path shown' },
@@ -33,7 +49,10 @@ export class Menu {
   private readonly panel: HTMLElement;
   private readonly dialog: HTMLDialogElement;
   private tab: Tab = 'ball';
-  private choice: GameChoice = { ball: 'red', place: 'grass', difficulty: 'easy', tutorial: false, level: 0 };
+  private choice: GameChoice = {
+    ball: 'red', place: 'grass', difficulty: 'easy', tutorial: false, level: 0, power: 'powerball', side: 'left',
+  };
+  private player: Player | null = null;
   private unlocked = 1;
 
   constructor(private readonly board: Leaderboard, private readonly onPlay: (choice: GameChoice) => void) {
@@ -42,6 +61,7 @@ export class Menu {
       <canvas class="menu-scene" aria-hidden="true"></canvas>
       <div class="menu-top">
         <button type="button" class="board-button">Leaderboard</button>
+        <span class="wallet">Coins <b>0</b></span>
         <button type="button" class="tutorial-button">Tutorial</button>
       </div>
       <button type="button" class="poke" aria-label="Bounce the ball"></button>
@@ -72,6 +92,9 @@ export class Menu {
       <dialog class="levels board-dialog" aria-labelledby="board-title">
         <form method="dialog">
           <h2 id="board-title">Leaderboard</h2>
+          <div class="board-levels" role="group" aria-label="Level">
+            ${LEVELS.map((_, i) => `<button type="button" class="back" data-board="${i}">Level ${i + 1}</button>`).join('')}
+          </div>
           <div class="board-body"></div>
           <div class="level-actions">
             <button type="submit" class="back">Back</button>
@@ -91,8 +114,12 @@ export class Menu {
     find('.tutorial-button').addEventListener('click', () => this.play(true));
     find('.board-button').addEventListener('click', () => {
       this.board.reload();
-      find('.board-body').innerHTML = boardsHtml(this.board);
+      this.showBoard(this.choice.level);
       find<HTMLDialogElement>('.board-dialog').showModal();
+    });
+    find('.board-levels').addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLElement>('[data-board]');
+      if (button) this.showBoard(Number(button.dataset.board));
     });
     find('.second-screen').addEventListener('click', () => window.open('?board', 'ball-board', 'popup,width=1280,height=720'));
     find('.level-list').addEventListener('click', (event) => {
@@ -120,21 +147,26 @@ export class Menu {
       });
     }
     this.panel.addEventListener('click', (event) => {
-      const card = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-pick]');
-      if (!card) return;
-      if (this.tab === 'ball') this.choice.ball = card.dataset.pick as BallId;
-      else this.choice.place = card.dataset.pick as PlaceId;
-      this.applyTheme();
+      const { pick, side, buy } = (event.target as HTMLElement).closest<HTMLElement>('button')?.dataset ?? {};
+      if (pick) {
+        if (this.tab === 'ball') this.choice.ball = pick as BallId;
+        else if (this.tab === 'place') this.choice.place = pick as PlaceId;
+        else this.choice.power = pick as PowerupId;
+        this.applyTheme();
+      } else if (side) {
+        this.choice.side = side as Side;
+        store(SIDE_KEY, side);
+        this.markPicked();
+      } else if (buy && this.player?.buy(buy as UpgradeId)) {
+        this.showWallet();
+      }
     });
 
     const resized = new ResizeObserver(() => this.layout());
     resized.observe(this.root);
     resized.observe(this.shelf);
-    try {
-      this.unlocked = Math.min(LEVELS.length, Math.max(1, Number(localStorage.getItem(UNLOCKED_KEY)) || 1));
-    } catch {
-      // Storage is blocked: start with level 1 open.
-    }
+    this.unlocked = Math.min(LEVELS.length, Math.max(1, Number(stored(UNLOCKED_KEY)) || 1));
+    if (stored(SIDE_KEY) === 'right') this.choice.side = 'right';
     this.openTab('ball');
     this.applyTheme();
     this.show();
@@ -142,6 +174,7 @@ export class Menu {
 
   show(): void {
     this.root.hidden = false;
+    this.showWallet();
     this.layout();
     this.backdrop.start();
   }
@@ -151,14 +184,48 @@ export class Menu {
     this.backdrop.stop();
   }
 
-  /** Lets players start from a level that someone has reached on this computer. */
+  get shown(): boolean {
+    return !this.root.hidden;
+  }
+
+  /** How many levels can be played. */
+  get openLevels(): number {
+    return this.unlocked;
+  }
+
+  setPlayer(player: Player): void {
+    this.player = player;
+    this.showWallet();
+  }
+
+  /** Opens levels up to this many, and keeps them open on this computer. */
   unlock(levels: number): void {
     if (levels <= this.unlocked) return;
     this.unlocked = Math.min(levels, LEVELS.length);
-    try {
-      localStorage.setItem(UNLOCKED_KEY, String(this.unlocked));
-    } catch {
-      // Storage is blocked: the level stays open until the page closes.
+    store(UNLOCKED_KEY, String(this.unlocked));
+  }
+
+  private showBoard(level: number): void {
+    this.root.querySelector('.board-body')!.innerHTML = boardsHtml(this.board, level);
+    for (const button of this.root.querySelectorAll<HTMLElement>('[data-board]')) {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.board) === level));
+    }
+  }
+
+  /** Coins, and what they can buy. */
+  private showWallet(): void {
+    const { player } = this;
+    if (!player) return;
+    this.root.querySelector('.wallet b')!.textContent = String(player.coins);
+    for (const button of this.panel.querySelectorAll<HTMLButtonElement>('[data-buy]')) {
+      const id = button.dataset.buy as UpgradeId;
+      const price = player.price(id);
+      // Kept focusable, so the keyboard does not lose its place after buying.
+      button.setAttribute('aria-disabled', String(price === null || price > player.coins));
+      button.querySelector('.price')!.textContent = price === null ? 'Full' : `${price} coins`;
+      const pips = button.querySelector('.pips')!;
+      pips.setAttribute('aria-label', `Step ${player.upgrades[id]} of 3`);
+      pips.querySelectorAll('i').forEach((pip, i) => pip.toggleAttribute('data-on', i < player.upgrades[id]));
     }
   }
 
@@ -173,12 +240,12 @@ export class Menu {
     }
     this.dialog.querySelector('.play')!.textContent = `Play level ${level + 1}`;
     this.dialog.querySelector('.level-note')!.textContent =
-      level === 0 ? 'Play all three levels to get on the leaderboard.' : 'Practice run. Start from level 1 to get on the leaderboard.';
+      this.unlocked < LEVELS.length ? `Finish level ${this.unlocked} to open level ${this.unlocked + 1}.` : '';
   }
 
   chooseLevel(): void {
     this.dialog.returnValue = '';
-    this.pickLevel(0);
+    this.pickLevel(this.choice.level);
     this.dialog.showModal();
   }
 
@@ -212,8 +279,15 @@ export class Menu {
         ? BALLS.map((b) => `<button type="button" class="card" data-pick="${b.id}"><canvas width="144" height="144"></canvas><span>${b.name}</span></button>`).join('')
         : tab === 'place'
           ? PLACES.map((p) => `<button type="button" class="card place" data-pick="${p.id}" style="--sky:${p.skyTop};--low:${p.skyLow};--hill:${p.hills[1]};--ground:${p.ground};--edge:${p.edge}"><i class="view ${p.id}" aria-hidden="true"></i><span>${p.name}</span></button>`).join('')
-          : UPGRADES.map((u) => `<div class="card upgrade">${icon(u.path)}<b>${u.name}</b><span>${u.effect}</span><span class="pips" role="img" aria-label="Level 0 of 3"><i></i><i></i><i></i></span></div>`).join('') +
-            '<p class="empty">Buy upgrades with your coins after levels 1 and 2.</p>';
+          : tab === 'powers'
+            ? POWER_ORDER.map((id) => {
+                const p = POWERUPS[id];
+                return `<button type="button" class="card power" data-pick="${id}"><i style="--power:${p.color}">${icon(p.path)}</i><b>${p.name}</b><span>${p.effect}</span></button>`;
+              }).join('') +
+              `<div class="side-choice" role="group" aria-label="Side for power buttons"><span>Button side</span>
+                <div><button type="button" data-side="left">Left</button><button type="button" data-side="right">Right</button></div></div>`
+            : UPGRADES.map((u) => `<button type="button" class="card upgrade" data-buy="${u.id}">${icon(u.path)}<b>${u.name}</b><span class="effect">${u.effect}</span><span class="pips" role="img"><i></i><i></i><i></i></span><span class="price"></span></button>`).join('');
+    this.showWallet();
     if (tab === 'ball') {
       this.panel.querySelectorAll('canvas').forEach((canvas, i) => {
         const c = canvas.getContext('2d')!;
@@ -226,8 +300,11 @@ export class Menu {
 
   private markPicked(): void {
     for (const card of this.panel.querySelectorAll<HTMLButtonElement>('[data-pick]')) {
-      const picked = card.dataset.pick === (this.tab === 'ball' ? this.choice.ball : this.choice.place);
+      const picked = card.dataset.pick === { ball: this.choice.ball, place: this.choice.place, powers: this.choice.power, upgrades: '' }[this.tab];
       card.setAttribute('aria-pressed', String(picked));
+    }
+    for (const button of this.panel.querySelectorAll<HTMLElement>('button[data-side]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.side === this.choice.side));
     }
   }
 
@@ -243,5 +320,22 @@ export class Menu {
     this.backdrop.setBall(ball);
     this.backdrop.setPlace(place);
     this.markPicked();
+  }
+}
+
+/** Storage can be blocked. Then choices last until the page closes. */
+function stored(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function store(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Nothing to do: the choice still works for this visit.
   }
 }
