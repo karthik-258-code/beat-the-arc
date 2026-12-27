@@ -204,6 +204,12 @@
   top: 14px; left: 50%; transform: translateX(-50%); padding: 5px 18px; border-radius: 99px;
   background: rgb(16 26 43 / .72); white-space: nowrap; pointer-events: none;
 }
+.hud-wind {
+  top: 58px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 3px 14px;
+  border-radius: 99px; background: rgb(16 26 43 / .72); pointer-events: none;
+}
+.hud-wind span { display: flex; }
+.hud-wind[data-side='left'] svg { transform: scaleX(-1); }
 .hud-lesson {
   top: 18%; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 48px); box-sizing: border-box;
   padding: 12px 24px; border-radius: 18px; background: rgb(16 26 43 / .82); font-size: 24px; text-align: center; pointer-events: none;

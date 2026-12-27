@@ -1,14 +1,16 @@
-import { Chain, Circle, Vec2, World, type Body } from 'planck';
+import { Chain, Circle, Settings, Vec2, World, type Body } from 'planck';
 import type { Level } from '../levels/testHill';
 import { jumpVelocity } from './aim';
 import {
   BALL_RADIUS, BASE_JUMP_SPEED, CONTACT_GRACE_MS, GRAVITY, STEP, type Dir, type Vec,
 } from './constants';
+import { SURFACES, type Surface } from './surface';
+
+/** Landings slower than this do not bounce, so the player is not left waiting on tiny hops. */
+Settings.velocityThreshold = 2.5;
 
 const MAX_STEPS_PER_FRAME = 5;
 const GRACE_STEPS = Math.round(CONTACT_GRACE_MS / 1000 / STEP);
-/** Steepest slope the ball can hold on to. The friction upgrade will raise this. */
-const HOLD_SLOPE_DEG = 20;
 const REST_SPEED = 0.25;
 const REST_STEPS = 10;
 /** Unbroken contact needed before a new aim can start, so it does not flicker between bounces. */
@@ -26,6 +28,7 @@ export class BallWorld {
   private readonly world = new World({ gravity: new Vec2(0, GRAVITY) });
   private readonly ball: Body;
   private readonly level: Level;
+  private readonly surface: Surface;
   private accumulator = 0;
   private stepsSinceContact = Infinity;
   private stepsSinceJump = Infinity;
@@ -34,22 +37,26 @@ export class BallWorld {
   private lastRest: Vec;
   private previous: Vec;
 
-  constructor(level: Level) {
+  constructor(level: Level, surface: Surface = SURFACES.grass) {
     this.level = level;
+    this.surface = surface;
+    const { friction, bounce } = surface;
     this.lastRest = { ...level.spawn };
     this.previous = { ...level.spawn };
     this.world.createBody().createFixture({
       shape: new Chain(level.ground.map((p) => new Vec2(p.x, p.y))),
-      friction: 0.8,
+      friction,
     });
     this.ball = this.world.createBody({
       type: 'dynamic',
       position: new Vec2(level.spawn.x, level.spawn.y),
       bullet: true,
-      angularDamping: 5,
       allowSleep: false,
     });
-    this.ball.createFixture({ shape: new Circle(BALL_RADIUS), density: 1, friction: 0.8, restitution: 0.35 });
+    this.ball.createFixture({ shape: new Circle(BALL_RADIUS), density: 1, friction, restitution: bounce });
+    // A rubber ball is hollow, so its weight sits at the rim and it is harder to spin than a disc.
+    const mass = this.ball.getMass();
+    this.ball.setMassData({ mass, center: new Vec2(0, 0), I: (2 / 3) * mass * BALL_RADIUS ** 2 });
   }
 
   get position(): Vec {
@@ -89,6 +96,10 @@ export class BallWorld {
     return this.resting || this.stepsSinceContact <= GRACE_STEPS;
   }
 
+  get touching(): boolean {
+    return this.resting || this.stepsSinceContact === 0;
+  }
+
   /** On the ground and no longer bouncing. */
   get settled(): boolean {
     return this.resting || this.contactSteps >= SETTLE_STEPS;
@@ -106,7 +117,7 @@ export class BallWorld {
    * it leaves the ground. It runs a copy of the real physics, so it cannot drift from it.
    */
   predict(angleDeg: number, dir: Dir): Vec[] {
-    const copy = new BallWorld({ ...this.level, spawn: this.position });
+    const copy = new BallWorld({ ...this.level, spawn: this.position }, this.surface);
     copy.ball.setAngle(this.ball.getAngle());
     copy.ball.setAngularVelocity(this.ball.getAngularVelocity());
     copy.launch(angleDeg, dir);
@@ -136,10 +147,17 @@ export class BallWorld {
 
   private step(): void {
     this.previous = this.position;
+    const normal = this.groundNormal();
     const slope = this.groundSlope();
-    const holds = slope !== null && slope <= HOLD_SLOPE_DEG;
-    // On a slope it can hold, cancel the downhill pull so the ball rolls to a stop.
-    if (holds && !this.resting && this.stepsSinceJump > GRACE_STEPS) this.cancelDownhillPull();
+    const holds = slope !== null && slope <= this.surface.holdSlopeDeg;
+    // Contact lingers for a moment after a jump. The ball counts as flying from the start.
+    const grounded = normal !== null && this.stepsSinceJump > GRACE_STEPS;
+    if (!this.resting) {
+      // On a slope it can hold, cancel the downhill pull so the ball rolls to a stop.
+      if (holds && grounded) this.cancelDownhillPull();
+      if (grounded) this.applyRollDrag(normal);
+      else this.ball.applyForceToCenter(new Vec2(this.ball.getMass() * this.surface.wind, 0));
+    }
     this.world.step(STEP);
     this.stepsSinceJump++;
 
@@ -186,6 +204,19 @@ export class BallWorld {
     this.ball.applyForceToCenter(new Vec2(mass * along * n.y, -mass * along * n.x));
   }
 
+  /**
+   * Rolling resistance: takes the same amount off the speed every step, whatever the speed is,
+   * and never turns the ball around. Spin drops with it, so a rolling ball keeps rolling cleanly.
+   */
+  private applyRollDrag(n: Vec): void {
+    const loss = this.surface.rollDrag * Math.max(0, n.y) * STEP;
+    const v = this.ball.getLinearVelocity();
+    const along = v.x * n.y - v.y * n.x;
+    const change = toward0(along, loss) - along;
+    this.ball.setLinearVelocity(new Vec2(v.x + change * n.y, v.y - change * n.x));
+    this.ball.setAngularVelocity(toward0(this.ball.getAngularVelocity(), loss / BALL_RADIUS));
+  }
+
   private rest(): void {
     this.resting = true;
     this.ball.setLinearVelocity(new Vec2(0, 0));
@@ -207,4 +238,8 @@ export class BallWorld {
     this.previous = this.position;
     this.stepsSinceJump = Infinity;
   }
+}
+
+function toward0(value: number, amount: number): number {
+  return Math.sign(value) * Math.max(0, Math.abs(value) - amount);
 }

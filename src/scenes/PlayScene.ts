@@ -1,10 +1,12 @@
 import * as Phaser from 'phaser';
 import { BallView } from './BallView';
+import { PlaceView } from './PlaceView';
 import { testHill } from '../levels/testHill';
 import { AimInput, type AimSource } from '../sim/aimInput';
 import { BALL_RADIUS, PIXELS_PER_METER as PPM, type Dir } from '../sim/constants';
 import { dashes, visiblePath, type Difficulty } from '../sim/preview';
 import { Tutorial, type TutorialStep } from '../sim/tutorial';
+import { SURFACES, type Surface } from '../sim/surface';
 import { BallWorld } from '../sim/world';
 import type { GameChoice } from '../menu/Menu';
 import { ballById } from '../theme/balls';
@@ -35,6 +37,8 @@ export class PlayScene extends Phaser.Scene {
   private lesson!: HTMLElement;
   private choice!: GameChoice;
   private place!: PlaceStyle;
+  private surface!: Surface;
+  private placeView!: PlaceView;
   private tutorial: Tutorial | null = null;
 
   constructor() {
@@ -45,18 +49,20 @@ export class PlayScene extends Phaser.Scene {
     this.choice = choice;
     this.difficulty = choice.difficulty;
     this.place = placeById(choice.place);
+    this.surface = SURFACES[choice.place];
     this.tutorial = choice.tutorial ? new Tutorial() : null;
   }
 
   create(): void {
     this.cameras.main.setBackgroundColor(this.place.skyTop);
-    this.sim = new BallWorld(testHill);
+    this.sim = new BallWorld(testHill, this.surface);
     this.aim = new AimInput();
     this.terrain = this.add.graphics();
-    this.guide = this.add.graphics();
     this.drawTerrain();
 
     this.ball = new BallView(this, testHill.ground, ballById(this.choice.ball));
+    this.placeView = new PlaceView(this, testHill.ground, this.place, this.surface);
+    this.guide = this.add.graphics();
 
     this.fitCamera();
     this.scale.on('resize', this.fitCamera, this);
@@ -75,6 +81,7 @@ export class PlayScene extends Phaser.Scene {
 
     const p = this.sim.drawPosition;
     this.ball.show(p, this.sim.rotation);
+    this.placeView.update(delta, p, this.sim.velocity, this.sim.touching);
     this.drawGuide();
     const swinging = this.aim.current(performance.now()) !== null;
     const holding = swinging || this.aim.waiting;
@@ -228,11 +235,21 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
+  /** Which way the wind blows, with one arrow for each step of strength. */
+  private windBadge(): string {
+    const { wind } = this.surface;
+    if (wind === 0) return '';
+    const arrow = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>';
+    const side = wind > 0 ? 'right' : 'left';
+    return `<div class="hud-wind" data-side="${side}" role="img" aria-label="Wind blows ${side}">Wind<span>${arrow.repeat(Math.ceil(Math.abs(wind) / 2))}</span></div>`;
+  }
+
   private addHud(): void {
     this.hud = document.createElement('div');
     this.hud.className = 'hud';
     this.hud.innerHTML = `
       <div class="hud-info"></div>
+      ${this.windBadge()}
       <div class="hud-lesson" aria-live="polite"></div>
       <button type="button" class="hud-home">Menu</button>
       <button type="button" class="hud-next">Choose a level</button>`;

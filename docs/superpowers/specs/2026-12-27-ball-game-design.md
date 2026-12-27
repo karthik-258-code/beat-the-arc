@@ -32,6 +32,16 @@ The player is a ball in a 2D side view. The land has sharp mountains, slopes and
 | Building | A low, fast hit |
 | Peak beyond base power | A power upgrade, or another route by a plateau or bounce |
 
+### Places
+
+Each place changes how the ball moves. The dashed path always includes the place's effects.
+
+| Place | Ball movement |
+|---|---|
+| Grass hills | Medium bounce. Grass slows a rolling ball steadily. Blades bend as the ball passes. |
+| Windy canyon | Higher bounce on rock. A steady wind pushes the ball in the air. Its direction and strength are shown. |
+| Ice peaks | Low friction. The ball slides far and holds only gentle slopes. |
+
 ### Difficulty
 
 | Mode | Path shown before a jump |
@@ -50,6 +60,26 @@ Bought with coins between levels. Each has 3 steps. **(proposed)**
 | Weight | Breaks buildings more easily, but flies shorter |
 | Bounciness | Rebounds more |
 | Friction | Sticks to steeper slopes instead of sliding |
+
+### Powerups
+
+The five powerups came from the owner. How each is found and used is **(proposed)**.
+
+| Powerup | Effect |
+|---|---|
+| Powerball | The next jump has 40% more power |
+| Double jump | Tap once more in the air to jump again |
+| Rewind | Go back to where the last jump started. The jump still counts. |
+| Super bounce | The next landing throws the ball back up at almost full speed |
+| Super speed | A burst of speed in the direction the ball is moving |
+
+- They float in the level, usually off the easy route, and are picked up by touch. **(proposed)**
+- The ball holds one at a time. A new one replaces it. **(proposed)**
+- One button uses it: a button on phones, the space bar on computers. Double jump is used by tapping. **(proposed)**
+- Using one costs no score. The second jump of a double jump does not count as a jump. **(proposed)**
+- Upgrades last for the whole session. Powerups are used once and are lost when the level ends. **(proposed)**
+- The dashed path includes Powerball. **(proposed)**
+- Every level can be finished without powerups. **(proposed)**
 
 ### Score
 
@@ -134,12 +164,15 @@ The owner chose Phaser. Physics runs in Planck, which is separate from Phaser's 
 
 ## Build order
 
-1. Ball, one hill, aim and dashed path. The owner judges whether jumping feels good before anything else is built.
-2. Buildings, coins, star and score.
-3. Upgrades, shop and three levels.
-4. Session flow, leaderboard and second screen.
-5. Art, sound and idle play.
-6. Long-run test, hosting, video and write-ups.
+1. Ball, one hill, aim and dashed path. Done.
+2. Start page. Done; the owner will return to its look later.
+3. Realistic ball movement for the three places.
+4. Level 1: buildings, coins, star and score.
+5. The five powerups.
+6. Upgrades, shop, and levels 2 and 3.
+7. Session flow, leaderboard and second screen.
+8. Art, sound and idle play.
+9. Long-run test, hosting, video and write-ups.
 
 ## Left to the builder
 
