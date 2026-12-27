@@ -20,6 +20,9 @@ export function levelScore(coins: number, jumps: number): number {
 /** Physics steps between two points of the track. */
 export const TRACK_STEPS = 6;
 
+/** What players in the same world share. A coin goes to whoever touches it first. */
+export type Shared = { beside?: BallWorld; coins: Set<number>; powerups: Set<number> };
+
 /** One attempt at a level: the ball, what it has collected, the clock and the result. */
 export class LevelRun {
   readonly world: BallWorld;
@@ -33,10 +36,10 @@ export class LevelRun {
   readonly track: number[] = [];
   private steps = 0;
 
-  constructor(level: GoalLevel, surface: Surface, ball: BallStats = BASE_BALL, starter?: PowerupId) {
+  constructor(level: GoalLevel, surface: Surface, ball: BallStats = BASE_BALL, starter?: PowerupId, private readonly shared?: Shared) {
     if (starter) this.held.set(starter, 1);
     this.level = level;
-    this.world = new BallWorld(level, surface, ball);
+    this.world = new BallWorld(level, surface, ball, shared?.beside);
     this.world.afterStep = () => this.afterStep();
   }
 
@@ -90,11 +93,14 @@ export class LevelRun {
     if (this.steps % TRACK_STEPS === 0) this.mark();
     this.steps++;
     this.level.coins.forEach((coin, i) => {
-      if (this.touches(coin, COIN_RADIUS)) this.taken.add(i);
+      if (this.shared?.coins.has(i) || !this.touches(coin, COIN_RADIUS)) return;
+      this.taken.add(i);
+      this.shared?.coins.add(i);
     });
     this.level.powerups.forEach((spot, i) => {
-      if (this.takenPowerups.has(i) || !this.touches(spot, POWERUP_RADIUS)) return;
+      if (this.takenPowerups.has(i) || this.shared?.powerups.has(i) || !this.touches(spot, POWERUP_RADIUS)) return;
       this.takenPowerups.add(i);
+      this.shared?.powerups.add(i);
       this.held.set(spot.id, this.count(spot.id) + 1);
     });
     if (this.touches(this.level.star, STAR_RADIUS)) {

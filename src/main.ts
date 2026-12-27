@@ -36,7 +36,13 @@ function startGame(): void {
   game.scene.add('play', PlayScene, false);
 
   sound.listen();
-  const menu = new Menu(board, new Owned(storage), (choice) => flow.start(choice));
+  const menu = new Menu(board, new Owned(storage), (choice) => flow.start(choice), (choice) => flow.party.open(choice));
   const flow = new Flow(game, menu, board, ghosts);
+  // A link from another player leads straight to their room.
+  const code = new URLSearchParams(location.search).get('room');
+  if (code) {
+    history.replaceState(null, '', location.pathname);
+    flow.party.open({ ...menu.chosen, mode: 'together' }, code);
+  }
   if (import.meta.env.DEV) Object.assign(window, { game, flow, sound });
 }

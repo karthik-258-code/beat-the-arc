@@ -12,11 +12,13 @@ import { ballById, BALLS, type BallId } from '../theme/balls';
 import { ballLight, ballSkin } from '../theme/ballArt';
 import { icon, POWER_ORDER, POWERUPS, UPGRADES } from '../theme/icons';
 import { bookPic, coin, flagPic, gearPic, lockPic, powerPic, trophyPic, upgradePic } from '../theme/pictures';
+import { modeById, MODES, type GameMode } from '../theme/modes';
 import { placeById, PLACES, type PlaceId } from '../theme/places';
 import { Backdrop } from './Backdrop';
 
 export type Side = 'left' | 'right';
 export type GameChoice = {
+  mode: GameMode;
   ball: BallId;
   place: PlaceId;
   difficulty: Difficulty;
@@ -27,14 +29,15 @@ export type GameChoice = {
   /** Screen edge for the power buttons. */
   side: Side;
 };
-type Tab = 'place' | 'ball' | 'power' | 'upgrades';
+type Tab = 'mode' | 'place' | 'ball' | 'power' | 'upgrades';
 /** Tabs with one big picture at a time. */
 type Reel = Exclude<Tab, 'upgrades'>;
 
 const TABS: { id: Tab; name: string }[] = [
-  { id: 'place', name: 'Stage' }, { id: 'ball', name: 'Ball' }, { id: 'power', name: 'Power' }, { id: 'upgrades', name: 'Upgrades' },
+  { id: 'mode', name: 'Mode' }, { id: 'place', name: 'Stage' }, { id: 'ball', name: 'Ball' }, { id: 'power', name: 'Power' }, { id: 'upgrades', name: 'Upgrades' },
 ];
 const REELS: Record<Reel, { id: string; name: string; price: number }[]> = {
+  mode: MODES,
   place: PLACES,
   ball: BALLS,
   power: POWER_ORDER.map((id) => ({ id, name: POWERUPS[id].name, price: 0 })),
@@ -68,16 +71,16 @@ export class Menu {
   private readonly settings: HTMLDialogElement;
   private tab: Tab = 'ball';
   /** The picture in the middle of each tab. It may still be locked, unlike the choice. */
-  private readonly at: Record<Reel, number> = { place: 0, ball: 0, power: 0 };
+  private readonly at: Record<Reel, number> = { mode: 0, place: 0, ball: 0, power: 0 };
   private choice: GameChoice = {
-    ball: 'red', place: 'grass', difficulty: 'easy', tutorial: false, level: 0, power: 'powerball', side: 'left',
+    mode: 'story', ball: 'red', place: 'grass', difficulty: 'easy', tutorial: false, level: 0, power: 'powerball', side: 'left',
   };
   private player: Player | null = null;
   private unlocked = 1;
   /** Waiting for a new key for this action. */
   private listening: Action | null = null;
 
-  constructor(private readonly board: Leaderboard, private readonly owned: Owned, private readonly onPlay: (choice: GameChoice) => void) {
+  constructor(private readonly board: Leaderboard, private readonly owned: Owned, private readonly onPlay: (choice: GameChoice) => void, private readonly onParty: (choice: GameChoice) => void) {
     this.root.className = 'menu';
     this.root.innerHTML = `
       <canvas class="menu-scene" aria-hidden="true"></canvas>
@@ -155,7 +158,8 @@ export class Menu {
     find('.start').addEventListener('click', () => {
       // A locked picture in the middle cannot be played, so go back to the last one owned.
       this.settle();
-      this.chooseLevel();
+      if (this.choice.mode === 'story') this.chooseLevel();
+      else this.onParty({ ...this.choice });
     });
     find('.settings-button').addEventListener('click', () => {
       this.listening = null;
@@ -255,7 +259,13 @@ export class Menu {
     for (const tab of ['ball', 'place'] as const) {
       if (!this.owned.has(REELS[tab].find((item) => item.id === this.choice[tab])!)) Object.assign(this.choice, { [tab]: REELS[tab][0].id });
     }
+    this.choice.mode = 'story';
     this.setPlayer(player);
+  }
+
+  /** What is chosen now, for joining a room from a link. */
+  get chosen(): GameChoice {
+    return { ...this.choice };
   }
 
   /** Opens levels up to this many, and keeps them open on this computer. */
@@ -396,6 +406,10 @@ export class Menu {
 
   private slideArt(tab: Reel, id: string): string {
     if (tab === 'place') return `<img src="${placeById(id as PlaceId).art}" alt="" draggable="false"><i class="ground"></i>`;
+    if (tab === 'mode') {
+      const { pic, note } = modeById(id as GameMode);
+      return `<span class="power-art">${pic}</span><span class="effect">${note}</span>`;
+    }
     if (tab === 'power') return `<span class="power-art">${powerPic[id as PowerupId]()}</span><span class="effect">${POWERUPS[id as PowerupId].effect}</span>`;
     return `<img class="behind" src="${PLACES[this.at.place].art}" alt="" draggable="false"><i class="ground"></i><span class="ball" data-ball="${id}"></span>`;
   }
@@ -578,12 +592,13 @@ export class Menu {
     for (const image of this.reel.querySelectorAll<HTMLImageElement>('.behind')) image.src = place.art;
     // Each button shows what is chosen now.
     const art: Record<Tab, string> = {
+      mode: modeById(this.choice.mode).pic,
       place: `<img src="${placeById(this.choice.place).art}" alt="">`,
       ball: `<span class="ball" data-ball="${ball.id}"></span>`,
       power: powerPic[this.choice.power](),
       upgrades: upgradePic.bounce(),
     };
-    const key = `${this.choice.place} ${ball.id} ${this.choice.power}`;
+    const key = `${this.choice.mode} ${this.choice.place} ${ball.id} ${this.choice.power}`;
     const tabs = this.root.querySelector<HTMLElement>('.tabs')!;
     if (tabs.dataset.key === key) return;
     tabs.dataset.key = key;

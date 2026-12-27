@@ -12,6 +12,7 @@ import { NO_UPGRADES } from '../sim/upgrades';
 import { sound } from '../sound/Sound';
 import { starPic } from '../theme/pictures';
 import { boardsHtml } from './boards';
+import { PartyFlow } from './PartyFlow';
 
 /** After this long with nobody touching the game, it gets ready for the next player and plays itself. */
 const IDLE_MS = 45_000;
@@ -33,6 +34,7 @@ function raceText(points: number, rival: Ghost, newBest: boolean): string {
 
 /** Leads a player from the start page into one level, to its result, and back. */
 export class Flow {
+  readonly party: PartyFlow;
   private player = new Player();
   private choice!: GameChoice;
   private panel: HTMLElement | null = null;
@@ -47,8 +49,9 @@ export class Flow {
     private readonly board: Leaderboard, private readonly ghosts: Ghosts,
   ) {
     menu.setPlayer(this.player);
+    this.party = new PartyFlow(game, { onLevel: () => menu.hide(), onLeave: () => this.toMenu() });
     game.events.on('level-done', (run: LevelRun, timings: Timing[]) => (this.demo === null ? this.levelDone(run, timings) : this.nextDemo()));
-    game.events.on('menu', (open?: string) => this.toMenu(open === 'levels'));
+    game.events.on('menu', (open?: string) => (this.party.active ? this.party.leave() : this.toMenu(open === 'levels')));
     for (const type of ['pointerdown', 'pointermove', 'keydown']) {
       addEventListener(type, () => (this.lastTouch = performance.now()), true);
     }
@@ -94,7 +97,7 @@ export class Flow {
   }
 
   private checkIdle(): void {
-    if (this.levelOn || this.demo !== null || document.hidden || performance.now() - this.lastTouch < IDLE_MS) return;
+    if (this.party.active || this.levelOn || this.demo !== null || document.hidden || performance.now() - this.lastTouch < IDLE_MS) return;
     this.player = new Player();
     this.menu.newPlayer(this.player);
     this.closePanel();

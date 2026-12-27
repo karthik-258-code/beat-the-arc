@@ -64,7 +64,7 @@
 /* The skin rolls as the pictures move past. */
 .slide .ball canvas:first-child { rotate: calc(var(--off) * 200deg); transition: rotate .32s cubic-bezier(.2, .8, .3, 1); }
 .slide .ball::before { content: ''; position: absolute; inset: auto 8% -7%; height: 15%; border-radius: 50%; background: radial-gradient(closest-side, #000a, #0000); }
-[data-tab='power'] .view { background: radial-gradient(circle at 50% 42%, #fff6, #fff0 58%), color-mix(in srgb, var(--trim) 38%, #2b3137); }
+:is([data-tab='power'], [data-tab='mode']) .view { background: radial-gradient(circle at 50% 42%, #fff6, #fff0 58%), color-mix(in srgb, var(--trim) 38%, #2b3137); }
 .power-art { position: absolute; inset: 8% 0 24%; display: grid; place-items: center; }
 .power-art .pic { height: 100%; }
 .slide .view .effect { position: absolute; inset: auto 0 5%; font-size: 21px; text-shadow: 0 1px 4px #000; }
@@ -111,7 +111,7 @@
   border-top: 4px solid var(--line); background: repeating-linear-gradient(90deg, #ffffff0d 0 1px, #0000 1px 4px), linear-gradient(color-mix(in srgb, var(--panel) 76%, #fff), var(--panel) 12%, var(--panel-deep));
   box-shadow: inset 0 3px 0 #fff5;
 }
-.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .tabs button {
   position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; height: 88px; min-width: 0; padding: 0 10px; border: 4px solid var(--line); border-radius: 6px;
   background: linear-gradient(#56606a, #2d3339); box-shadow: inset 0 2px 0 #fff5;
@@ -174,6 +174,14 @@
   .keys { display: none; }
 }
 
+/* Five buttons beside Start: pictures go above the names when the names would not fit. */
+@media (max-width: 1380px) {
+  .tabs button { flex-direction: column; gap: 2px; padding: 0 4px; }
+  .tabs b { font-size: 24px; line-height: 1; }
+  .tab-art { width: 48px; height: 48px; }
+  .tab-art img { height: 40px; }
+}
+
 /* Phone held upright: Start goes under the other buttons. */
 @media (max-width: 720px) and (orientation: portrait) {
   .menu { --w: min(100vw - 76px, (100dvh - 400px) * 1.7); }
@@ -189,9 +197,9 @@
   .menu .step { top: calc(50% + var(--w) * .26 + 74px); margin: 0; left: calc(50% - 76px); width: 68px; height: 52px; }
   .menu .next-step { left: auto; right: calc(50% - 76px); }
   .shelf { grid-template-columns: 1fr; gap: 10px; padding: 12px 12px max(14px, env(safe-area-inset-bottom)); }
-  .tabs { gap: 6px; }
+  .tabs { gap: 4px; }
   .tabs button { flex-direction: column; gap: 3px; height: 82px; padding: 0 2px; }
-  .tabs b { font-size: 20px; line-height: 1; }
+  .tabs b { font-size: 18px; line-height: 1; }
   .tab-art { width: 42px; height: 42px; }
   .tab-art img { height: 36px; }
   .menu .start { min-height: 74px; font-size: 40px; }
@@ -221,10 +229,10 @@
   .menu .step { width: 48px; height: 60px; left: calc(50% - var(--w) / 2 - 58px); }
   .menu .next-step { left: auto; right: calc(50% - var(--w) / 2 - 58px); }
   .shelf { padding: 8px 14px max(8px, env(safe-area-inset-bottom)); gap: 10px; }
-  .tabs button { height: 54px; gap: 5px; padding: 0 4px; border-width: 3px; }
-  .tabs b { font-size: 20px; }
-  .tab-art { width: 34px; height: 34px; }
-  .tab-art img { height: 32px; }
+  .tabs button { height: 58px; gap: 1px; padding: 0 3px; border-width: 3px; }
+  .tabs b { font-size: 17px; }
+  .tab-art { width: 30px; height: 30px; }
+  .tab-art img { height: 27px; }
   .menu .start { font-size: 32px; }
   .start .pic { width: 36px; }
   .reel[data-tab='upgrades'] { padding: 0 120px; gap: 8px; }
@@ -308,18 +316,45 @@
 .hud[data-holding][data-touch] :is(.hud-home, .hud-sound) { visibility: hidden; }
 .hud:not([data-learned]) .hud-next { display: none; }
 
+/* Multiplayer: who is playing, and the emoji button. */
+.hud-players { top: 14px; right: 14px; display: grid; gap: 4px; min-width: 150px; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+.hud-players:empty { display: none; }
+.hud-players li { display: flex; align-items: center; gap: 8px; padding: 3px 12px 3px 8px; border: 2px solid #0000; border-radius: 6px; background: rgb(18 21 25 / .82); }
+.hud-players li[data-turn] { border-color: #ffe27a; }
+.hud-players li[data-me] span { color: #ffe27a; }
+.hud-players i, .party i { flex: none; width: 16px; height: 16px; border: 2px solid var(--line); border-radius: 50%; }
+.hud-players span { flex: 1; white-space: nowrap; }
+.hud-players em { color: #ffd23f; font-style: normal; }
+.hud-players b { font-variant-numeric: tabular-nums; }
+.hud[data-holding][data-touch] .hud-players { visibility: hidden; }
+.hud-emoji { bottom: max(18px, env(safe-area-inset-bottom)); width: 68px; height: 68px; }
+.hud-emoji[data-side='left'] { left: max(14px, env(safe-area-inset-left)); --way: 1; }
+.hud-emoji[data-side='right'] { right: max(14px, env(safe-area-inset-right)); --way: -1; }
+.hud-emoji button { display: grid; place-items: center; padding: 0; border-radius: 50%; font: 38px/1 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; }
+.emoji-main { width: 68px; height: 68px; border: 4px solid #fff; background: #2d3339; box-shadow: 0 0 0 3px var(--line); }
+.hud-emoji[data-open] .emoji-main { background: #14181b; }
+.emoji-fan button {
+  position: absolute; left: 6px; top: 6px; width: 56px; height: 56px; border: 3px solid var(--line); background: #f3f1e8;
+  transform: translate(calc(var(--x) * var(--way)), var(--y)); transition: transform .16s ease-out, scale .1s;
+}
+.hud-emoji:not([data-open]) .emoji-fan button { visibility: hidden; transform: none; }
+.emoji-fan button[data-lit], .emoji-fan button:hover { scale: 1.28; background: #ffe27a; z-index: 1; }
+
 /* Narrow phones: the stats go below the Menu and cancel buttons. */
 @media (max-width: 720px) and (orientation: portrait) {
   .hud-top { top: 96px; }
   .hud-info { gap: 12px; padding-inline: 14px; font-size: 16px; }
   .hud-lesson { top: 24%; font-size: 20px; }
   .stat-level { display: none; }
+  .hud-players { min-width: 0; font-size: 16px; }
 }
 
 /* Sideways phones: the stats keep clear of the buttons on the left. */
 @media (max-height: 520px) and (orientation: landscape) and (max-width: 900px) {
   .hud-top { left: calc(50% + 70px); }
   .hud-info { gap: 14px; padding-inline: 14px; font-size: 17px; }
+  .hud:has(.hud-players li) .stat-level { display: none; }
+  .hud-players { min-width: 0; gap: 3px; font-size: 15px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -44,6 +44,11 @@ export class BallView {
     return this.body.y;
   }
 
+  setVisible(visible: boolean): void {
+    this.body.setVisible(visible);
+    if (!visible) this.shadow.setVisible(false);
+  }
+
   show(p: Vec, rotation: number): void {
     this.body.setPosition(p.x * PPM, -p.y * PPM);
     this.skin.setRotation(-rotation);

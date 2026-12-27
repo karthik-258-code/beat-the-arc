@@ -141,6 +141,19 @@ Levels are fixed and hand-made, so every player gets the same challenge. Level 1
 - The result screen sums up the run: how many releases were on target, how far off the misses were, and whether they lean early or late.
 - Timing does not change the score.
 
+### Playing with others
+
+The owner asked for this on December 28, 2026.
+
+- The Mode button on the start page offers Story, All together and Take turns. Story is the game for one player described above.
+- One player makes a room and shares its four-letter code or link. Up to six players join, each on their own device. That player picks the level and mode, and starts it.
+- All balls share one level. They bump and bounce off each other, and a coin, a power or a building belongs to whoever gets there first.
+- All together: anyone jumps at any time, for 60 seconds. Take turns: one jump each in order, at most ten jumps each and 12 seconds to choose one. **(proposed)**
+- The score works the same way, and coins count only for players who reach the star. Upgrades are left out so that everyone starts equal. Results are not added to the leaderboard. **(proposed)**
+- Emoji button: press it, drag to one of eight emojis and let go. It shows above that player's ball for everyone. A tap opens the choices too.
+- If the player who made the room leaves, the next one takes over. Someone who joins during a level plays from the next one.
+- A small game server runs the physics, so everyone sees the same result. It needs a computer or host that runs Node. Without internet, it works over the booth's own network.
+
 ### Leaderboard (proposed)
 
 - Saved on the booth machine. No internet is needed.
@@ -158,7 +171,7 @@ Levels are fixed and hand-made, so every player gets the same challenge. Level 1
 
 ## Not included
 
-Online play, accounts, a level editor, random levels and story.
+Accounts, public matchmaking, a level editor, random levels and story.
 
 ## What would make it a failure
 
@@ -210,6 +223,7 @@ The owner chose Phaser. Physics runs in Planck, which is separate from Phaser's 
 
 - The previewed path matches the real flight up to first contact, for many angles and power levels.
 - An automatic player finishes every level with the base ball.
+- With several balls, the rooms, turns, bumps and dropped players have tests, and the path preview matches what the server does.
 - Scoring, spending, time-out and reset rules have tests.
 - A long automatic run of repeated sessions shows no slowdown and no leftover state.
 - The owner playtests each build, and a few new players try it without help.
@@ -224,7 +238,8 @@ The owner chose Phaser. Physics runs in Planck, which is separate from Phaser's 
 6. Upgrades and levels 2 and 3. Done; prices and strengths still to be tuned by playing.
 7. Session flow, leaderboard and second screen. Done.
 8. Art, sound and idle play. Done; the owner still has to listen and judge the sound.
-9. Long-run test, hosting, video and write-ups.
+9. Playing with others. Built and tried with test players on one computer; real phones still to be tried.
+10. Long-run test, hosting, video and write-ups.
 
 ## Left to the builder
 

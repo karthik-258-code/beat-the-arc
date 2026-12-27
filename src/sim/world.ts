@@ -33,14 +33,15 @@ export class BallWorld {
   /** Runs after every physics step. */
   afterStep: (() => void) | null = null;
 
-  private readonly world = new World({ gravity: new Vec2(0, GRAVITY) });
+  private readonly world: World;
+  private readonly land: Body;
   private readonly ball: Body;
   private readonly level: Level;
   private readonly surface: Surface;
   private readonly stats: BallStats;
   /** Where the last jump started, for Rewind. */
   private jumpedFrom: Vec | null = null;
-  private readonly blockBodies = new Set<Body>();
+  private readonly blockBodies: Set<Body>;
   /** Blocks hit hard enough during the current step. */
   private readonly breaking = new Set<Body>();
   private smashed: Required<Block>[] = [];
@@ -49,21 +50,27 @@ export class BallWorld {
   private stepsSinceContact = Infinity;
   private stepsSinceJump = Infinity;
   private slowSteps = 0;
+  /** On ground flat enough to stop on, when the step began. */
+  private holds = false;
   private contactSteps = 0;
   private lastRest: Vec;
   private previous: Vec;
 
-  constructor(level: Level, surface: Surface = SURFACES.grass, stats: BallStats = BASE_BALL) {
+  /** Given another ball's world, this ball joins it: same land and buildings, and the balls can hit each other. */
+  constructor(level: Level, surface: Surface = SURFACES.grass, stats: BallStats = BASE_BALL, beside?: BallWorld) {
     this.level = level;
     this.stats = stats;
     this.surface = surface;
     const { friction, bounce } = surface;
     this.lastRest = { ...level.spawn };
     this.previous = { ...level.spawn };
-    this.world.createBody().createFixture({
-      shape: new Chain(level.ground.map((p) => new Vec2(p.x, p.y))),
-      friction,
-    });
+    this.world = beside?.world ?? new World({ gravity: new Vec2(0, GRAVITY) });
+    this.blockBodies = beside?.blockBodies ?? new Set();
+    this.land = beside?.land ?? this.world.createBody();
+    if (!beside) {
+      this.land.createFixture({ shape: new Chain(level.ground.map((p) => new Vec2(p.x, p.y))), friction });
+      for (const block of level.blocks ?? []) this.addBlock(block, 'dynamic');
+    }
     this.ball = this.world.createBody({
       type: 'dynamic',
       position: new Vec2(level.spawn.x, level.spawn.y),
@@ -74,7 +81,6 @@ export class BallWorld {
     // A rubber ball is hollow, so its weight sits at the rim and it is harder to spin than a disc.
     const mass = this.ball.getMass();
     this.ball.setMassData({ mass, center: new Vec2(0, 0), I: (2 / 3) * mass * BALL_RADIUS ** 2 });
-    for (const block of level.blocks ?? []) this.addBlock(block, 'dynamic');
     this.world.on('pre-solve', (contact) => {
       this.checkSmash(contact);
       this.noteImpact(contact);
@@ -129,9 +135,21 @@ export class BallWorld {
     // The small margin keeps rounding from dropping a step when frameMs equals one step.
     while (this.accumulator >= STEP - 1e-9) {
       this.accumulator = Math.max(0, this.accumulator - STEP);
-      this.step();
-      this.afterStep?.();
+      BallWorld.step([this]);
     }
+  }
+
+  /** One step for balls that share a world. */
+  static step(balls: BallWorld[]): void {
+    for (const ball of balls) ball.beforeStep();
+    balls[0]?.world.step(STEP);
+    for (const ball of balls) ball.finishStep();
+    for (const ball of balls) ball.afterStep?.();
+  }
+
+  /** Takes the ball out, so the others pass through where it was. */
+  leave(): void {
+    this.ball.setActive(false);
   }
 
   canJump(): boolean {
@@ -194,7 +212,9 @@ export class BallWorld {
     const path = [this.position];
     let airborne = false;
     for (let i = 0; i < MAX_PREVIEW_STEPS; i++) {
-      copy.step();
+      copy.beforeStep();
+      copy.world.step(STEP);
+      copy.finishStep();
       if (copy.stepsSinceJump === Infinity) break; // fell off and was returned
       path.push(copy.position);
       const touching = copy.groundNormal() !== null;
@@ -224,20 +244,22 @@ export class BallWorld {
     this.contactSteps = 0;
   }
 
-  private step(): void {
+  private beforeStep(): void {
     this.previous = this.position;
     const normal = this.groundNormal();
     const slope = this.groundSlope();
-    const holds = slope !== null && slope <= this.surface.holdSlopeDeg;
+    this.holds = slope !== null && slope <= this.surface.holdSlopeDeg;
     // Contact lingers for a moment after a jump. The ball counts as flying from the start.
     const grounded = normal !== null && this.stepsSinceJump > GRACE_STEPS;
     if (!this.resting) {
       // On a slope it can hold, cancel the downhill pull so the ball rolls to a stop.
-      if (holds && grounded) this.cancelDownhillPull();
+      if (this.holds && grounded) this.cancelDownhillPull();
       if (grounded) this.applyRollDrag(normal);
       else this.ball.applyForceToCenter(new Vec2(this.ball.getMass() * this.surface.wind, 0));
     }
-    this.world.step(STEP);
+  }
+
+  private finishStep(): void {
     this.stepsSinceJump++;
     this.clearBroken();
     // Something pushed the resting ball, or a block it leaned on moved.
@@ -254,7 +276,7 @@ export class BallWorld {
     if (this.resting) return;
 
     const slow = this.ball.getLinearVelocity().length() < REST_SPEED;
-    this.slowSteps = touching && holds && slow && this.onGround() ? this.slowSteps + 1 : 0;
+    this.slowSteps = touching && this.holds && slow && this.onGround() ? this.slowSteps + 1 : 0;
     if (this.slowSteps >= REST_STEPS) this.rest();
   }
 
@@ -264,11 +286,11 @@ export class BallWorld {
     return n && (Math.acos(Math.min(1, n.y)) * 180) / Math.PI;
   }
 
-  /** Touching the land itself rather than only a building block. */
+  /** Touching the land itself rather than only a building block or another ball. */
   private onGround(): boolean {
     if (this.resting) return true;
     for (let edge = this.ball.getContactList(); edge; edge = edge.next ?? null) {
-      if (edge.contact.isTouching() && edge.other && !this.blockBodies.has(edge.other)) return true;
+      if (edge.contact.isTouching() && edge.other === this.land) return true;
     }
     return false;
   }
@@ -303,9 +325,10 @@ export class BallWorld {
     if (!contact.isEnabled() || (!isB && contact.getFixtureA().getBody() !== this.ball)) return;
     const normal = contact.getWorldManifold(null)?.normal;
     if (!normal) return;
-    // The normal points from A to B. Only moving into the surface is a hit.
+    // The normal points from A to B. Only moving into the other thing is a hit.
     const v = this.ball.getLinearVelocity();
-    const into = (v.x * normal.x + v.y * normal.y) * (isB ? -1 : 1);
+    const u = (isB ? contact.getFixtureA() : contact.getFixtureB()).getBody().getLinearVelocity();
+    const into = ((v.x - u.x) * normal.x + (v.y - u.y) * normal.y) * (isB ? -1 : 1);
     this.impact = Math.max(this.impact, into);
   }
 
@@ -323,6 +346,8 @@ export class BallWorld {
 
   private clearBroken(): void {
     for (const body of this.breaking) {
+      // Two balls can hit the same block at once.
+      if (!this.blockBodies.has(body)) continue;
       this.smashed.push(blockOf(body));
       this.removeBlock(body);
       const v = this.ball.getLinearVelocity();

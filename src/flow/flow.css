@@ -28,6 +28,41 @@
   font: 700 32px/1.2 var(--type); text-align: center; user-select: text;
 }
 
+/* Rooms for playing with others */
+.party { margin: 0; }
+.party::backdrop { background: rgb(8 10 14 / .66); }
+.party .problem { color: #ffd23f; }
+.party .problem:empty { display: none; }
+.party .field { display: grid; gap: 6px; }
+.party input {
+  width: 100%; box-sizing: border-box; padding: 6px 12px; border: 3px solid var(--line); border-radius: 6px; background: var(--card); color: var(--card-ink);
+  font: 700 28px/1.2 var(--type); user-select: text;
+}
+.ways { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: end; margin-top: 18px; }
+.ways form { display: flex; gap: 10px; align-items: end; }
+.ways form .field { flex: 1; min-width: 0; }
+.ways input { text-align: center; letter-spacing: .12em; }
+.invite { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 14px; }
+.invite span { flex: 1; }
+.invite .link { user-select: text; overflow-wrap: anywhere; }
+.flow-panel .invite .quiet { padding: 4px 16px; }
+.members { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 0 0 14px; padding: 0; list-style: none; }
+.members li { display: flex; align-items: center; gap: 10px; min-height: 40px; box-sizing: border-box; padding: 4px 12px; border: 3px solid var(--line); border-radius: 6px; background: var(--panel-deep); }
+.members span { flex: 1; }
+.members .open { border-style: dashed; border-color: #fff6; background: none; }
+.choices { display: flex; gap: 10px; margin-bottom: 10px; }
+.flow-panel .choices .quiet { flex: 1; padding: 8px 6px; }
+.flow-panel .choices .quiet:disabled { cursor: default; opacity: .75; }
+.flow-panel .choices .quiet[aria-pressed='true'] { background: linear-gradient(#fff, #c3cbd0); color: var(--card-ink); box-shadow: inset 0 -6px 0 var(--ball); opacity: 1; }
+.party .about { margin: 0; }
+.panel-actions .wait { flex: 1; align-self: center; margin: 0; text-align: right; }
+.results { margin: 0 0 14px; padding: 0; list-style: none; }
+.results li { display: flex; align-items: baseline; gap: 12px; padding: 4px 10px; border-radius: 5px; font-size: 24px; }
+.results span { width: 2em; }
+.results b { flex: 1; }
+.results strong { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
+.results .mine { background: var(--card); color: var(--card-ink); }
+
 .boards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 14px; }
 .one-board { padding: 12px 14px; border: 3px solid var(--line); border-radius: 6px; background: var(--panel-deep); color: var(--panel-ink); }
 .one-board h3 { margin: 0 0 6px; font: 700 26px/1.2 var(--type); }
@@ -48,6 +83,12 @@
 @media (max-width: 560px) {
   .flow-panel { padding: 18px 16px 22px; }
   .panel-actions { flex-wrap: wrap; }
+  .ways { grid-template-columns: 1fr; }
+  .invite > b { width: 100%; }
+  .results small { white-space: nowrap; font-size: 13px; }
+  .results li { gap: 6px; font-size: 21px; }
+  .results span { width: 1.6em; }
+  .results strong { min-width: 0; }
   .panel-actions .quiet { flex: 1; }
   .panel-actions .go { flex-basis: 100%; order: -1; }
 }
@@ -55,4 +96,12 @@
   .flow-panel { padding: 12px 18px 16px; font-size: 15px; }
   .flow-panel h2 { font-size: 22px; }
   .flow-panel p { margin-bottom: 6px; }
+  .ways { margin-top: 8px; }
+  /* The room is taller than a sideways phone, so its buttons stay in reach. */
+  .party .panel-actions { position: sticky; bottom: 0; z-index: 1; margin-top: 6px; padding-block: 6px; background: #1c211d; }
+  .party .panel-actions button { padding-block: 4px; }
+  .choices, .members, .invite, .results { margin-bottom: 7px; }
+  .flow-panel .choices .quiet { padding: 4px; }
+  .members li { min-height: 30px; padding: 1px 10px; }
+  .results li { padding: 1px 10px; font-size: 18px; }
 }

@@ -1,0 +1,81 @@
+import type { Dir } from '../sim/constants';
+import { MAX_PLAYERS, type PartyMode, type PartyResult } from '../sim/party';
+import type { PowerupId } from '../sim/powerups';
+import type { BallId } from '../theme/balls';
+import type { PlaceId } from '../theme/places';
+
+export { MAX_PLAYERS };
+export const PARTY_PATH = '/party';
+export const EMOJIS = ['😂', '😎', '👍', '🎉', '🔥', '😱', '😭', '😡'];
+export const NAME_LENGTH = 10;
+export const CODE_LENGTH = 4;
+/** Letters that are easy to read out loud. No vowels, so a code never spells a word. */
+export const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
+/** Order of the power counts in a snapshot. */
+export const POWER_IDS: PowerupId[] = ['powerball', 'double', 'superBounce', 'superSpeed', 'rewind'];
+
+export type Look = { name: string; ball: BallId; power: PowerupId };
+export type Setup = { mode: PartyMode; level: number; place: PlaceId };
+
+export type ClientMessage =
+  | ({ t: 'create' } & Look & Setup)
+  | ({ t: 'join'; code: string } & Look)
+  | ({ t: 'setup' } & Setup)
+  | { t: 'start' }
+  | { t: 'jump'; angle: number; dir: Dir }
+  | { t: 'double'; dir: Dir }
+  | { t: 'power'; id: PowerupId }
+  | { t: 'emoji'; n: number };
+
+export type Member = { id: number; name: string; ball: BallId };
+export type RoomInfo = Setup & {
+  code: string; host: number; members: Member[];
+  /** Ids of those in the level now. Someone who joins later waits for the next one. */
+  playing: number[];
+  /** Where other devices on this network find the game, when the host opened it as localhost. */
+  address?: string;
+};
+
+/** Bits of `flags` in a ball. */
+export const FLAG = { settled: 1, canJump: 2, touching: 4, power: 8, bounce: 16, gone: 32 };
+export type BallState = {
+  id: number; x: number; y: number; r: number; vx: number; vy: number;
+  flags: number; jumps: number; coins: number;
+  /** 0 playing, 1 reached the star, 2 out of time. */
+  status: 0 | 1 | 2;
+  /** How many of each power it holds, in the order of POWER_IDS. */
+  held: number[];
+  turns: number;
+};
+export type Snapshot = {
+  t: 'snap';
+  /** Server time in milliseconds since the level began. */
+  at: number;
+  left: number;
+  turn: number | null;
+  balls: BallState[];
+  coins: number[];
+  powerups: number[];
+  /** x, y, angle. Left out when nothing moved. */
+  blocks?: [number, number, number][];
+  smashed?: [number, number][];
+  /** Ball id and speed of each hard landing. */
+  hits?: [number, number][];
+};
+
+export type ServerMessage =
+  | { t: 'room'; you: number; room: RoomInfo }
+  | { t: 'begin'; room: RoomInfo }
+  | Snapshot
+  | { t: 'emoji'; id: number; n: number }
+  | { t: 'over'; results: PartyResult[] }
+  | { t: 'error'; text: string };
+
+/** Letters, digits and spaces of any language. */
+export function cleanName(text: string): string {
+  return [...text.normalize('NFC').replace(/[^\p{L}\p{M}\p{N} ]/gu, '').replace(/ +/g, ' ').trimStart()].slice(0, NAME_LENGTH).join('');
+}
+
+export function cleanCode(text: string): string {
+  return [...text.toUpperCase()].filter((c) => CODE_LETTERS.includes(c)).slice(0, CODE_LENGTH).join('');
+}

@@ -1,11 +1,16 @@
 import * as Phaser from 'phaser';
 import { BallView } from './BallView';
+import { EmojiPicker } from './EmojiPicker';
 import { GhostView } from './GhostView';
 import { LevelView, STAR_TAKE_SECONDS } from './LevelView';
+import { PartyView } from './PartyView';
 import { PlaceView } from './PlaceView';
 import { Scenery } from './Scenery';
+import type { RunLike, WorldLike } from './runLike';
 import { controls, type Action } from '../controls/Controls';
 import { testHill, type Level } from '../levels/testHill';
+import type { Member } from '../party/protocol';
+import type { RemoteRun } from '../party/RemoteRun';
 import { AutoPlayer, type Plan } from '../sim/autoPlayer';
 import { AimInput, type AimSource } from '../sim/aimInput';
 import { BALL_RADIUS, PIXELS_PER_METER as PPM, type Dir } from '../sim/constants';
@@ -47,6 +52,12 @@ const TIMING_SHOWN_MS = 1600;
 /** Time in each frame for working out how well a jump was timed. */
 const RATING_BUDGET_MS = 4;
 
+export type PartySetup = {
+  run: RemoteRun;
+  members: Member[];
+  emoji: (n: number) => void;
+};
+
 export type SceneSetup = {
   ball: BallId;
   place: PlaceId;
@@ -63,6 +74,8 @@ export type SceneSetup = {
   ghost: Ghost | null;
   /** Screen edge for the power buttons. */
   side: Side;
+  /** Set when the level runs on the server with other players. */
+  party?: PartySetup;
   /** The game plays itself until someone touches it. */
   demo: boolean;
 };
@@ -74,14 +87,18 @@ const POWER_SOUNDS: Record<PowerupId, string> = {
 };
 
 export class PlayScene extends Phaser.Scene {
-  private run: LevelRun | null = null;
+  private run: RunLike | null = null;
+  /** The run when it is on this device, which can be rated and saved. */
+  private solo: LevelRun | null = null;
+  private partyView: PartyView | null = null;
+  private emojis: EmojiPicker | null = null;
   private level!: Level;
   private levelView: LevelView | null = null;
   private ghostView: GhostView | null = null;
   /** The last jump, while its timing is being worked out. */
   private rating: Generator<void, Timing | null> | null = null;
   private timings: Timing[] = [];
-  private sim!: BallWorld;
+  private sim!: WorldLike;
   private aim!: AimInput;
   private difficulty: Difficulty = 'easy';
   private terrain!: Phaser.GameObjects.Graphics;
@@ -94,6 +111,8 @@ export class PlayScene extends Phaser.Scene {
   private hint!: HTMLElement;
   private lesson!: HTMLElement;
   private powers!: HTMLElement;
+  private players!: HTMLElement;
+  private playersShown = '';
   /** What the power buttons show now, to rebuild them only on a change. */
   private powersShown = '';
   private finished = false;
@@ -121,14 +140,15 @@ export class PlayScene extends Phaser.Scene {
     const { surface, ball } = applyUpgrades(setup.upgrades, SURFACES[setup.place]);
     this.surface = surface;
     this.tutorial = setup.level ? null : new Tutorial();
-    this.run = setup.level && new LevelRun(setup.level, surface, ball, setup.power);
+    this.solo = setup.level && !setup.party ? new LevelRun(setup.level, surface, ball, setup.power) : null;
+    this.run = setup.party?.run ?? this.solo;
     this.level = this.run?.level ?? testHill;
     this.finished = false;
     this.pressed = null;
     this.notice = null;
     this.rating = null;
     this.timings = [];
-    this.robot = setup.demo && this.run ? { player: new AutoPlayer(this.run, surface), thinking: null, plan: null } : null;
+    this.robot = setup.demo && this.solo ? { player: new AutoPlayer(this.solo, surface), thinking: null, plan: null } : null;
     this.heard = { coins: 0, powerups: 0, bounceArmed: false, coinAt: 0, coinRow: 0 };
   }
 
@@ -141,6 +161,7 @@ export class PlayScene extends Phaser.Scene {
 
     this.levelView = this.run && new LevelView(this, this.run);
     this.ghostView = this.setup.ghost && new GhostView(this, this.setup.ghost);
+    this.partyView = this.setup.party ? new PartyView(this, this.setup.party.run, this.setup.party.members) : null;
     this.ball = new BallView(this, this.level.ground, ballById(this.setup.ball));
     this.placeView = new PlaceView(this, this.level.ground, this.place, this.surface);
     this.guide = this.add.graphics();
@@ -150,8 +171,14 @@ export class PlayScene extends Phaser.Scene {
     this.addHud();
     this.addInput();
     this.addCancelButtons();
+    if (this.setup.party) {
+      this.emojis = new EmojiPicker(this.setup.side === 'left' ? 'right' : 'left', this.setup.party.emoji);
+      this.hud.append(this.emojis.root);
+    }
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.fitCamera, this);
+      this.emojis?.remove();
+      this.emojis = null;
       this.hud.remove();
       this.scenery.remove();
       sound.setRoll(0);
@@ -170,6 +197,11 @@ export class PlayScene extends Phaser.Scene {
 
     const p = this.sim.drawPosition;
     this.ball.show(p, this.sim.rotation);
+    if (this.setup.party) {
+      this.ball.setVisible(!this.setup.party.run.mine?.gone);
+      this.partyView!.update();
+      this.showPlayers(this.setup.party);
+    }
     this.placeView.update(delta, p, this.sim.velocity, this.sim.touching);
     this.moveScenery();
     this.drawGuide();
@@ -206,7 +238,7 @@ export class PlayScene extends Phaser.Scene {
     sound.setRoll(this.sim.touching && !this.finished ? Math.hypot(x, y) : 0);
 
     if (!run) return;
-    for (; heard.coins < run.taken.size; heard.coins++) {
+    for (; heard.coins < run.coins; heard.coins++) {
       // Coins taken in a row climb in pitch.
       const now = performance.now();
       heard.coinRow = now - heard.coinAt < 1200 ? Math.min(7, heard.coinRow + 1) : 0;
@@ -249,8 +281,8 @@ export class PlayScene extends Phaser.Scene {
   /** Starts rating a release. It has to begin before the jump changes anything. */
   private rate(angleDeg: number, dir: Dir, rising: boolean): void {
     this.workOutTiming(Infinity);
-    if (!this.run || !this.sim.canJump()) return;
-    this.rating = rateRelease(this.run, angleDeg, dir, rising);
+    if (!this.solo || !this.solo.world.canJump()) return;
+    this.rating = rateRelease(this.solo, angleDeg, dir, rising);
     this.workOutTiming(0);
   }
 
@@ -282,6 +314,10 @@ export class PlayScene extends Phaser.Scene {
     if (this.notice && this.notice.until > performance.now()) return this.notice.text;
     const on = this.armed().map((id) => POWERUPS[id].name);
     if (on.length) return `${on.join(' and ')} on`;
+    if (this.setup.party) {
+      const waiting = this.partyHint(this.setup.party);
+      if (waiting) return waiting;
+    }
     const starting = this.run && this.sim.jumps === 0 && !this.finished && !touch;
     return starting ? `Hold ${key('left')} or ${key('right')} to aim, let go to jump` : '';
   }
@@ -294,13 +330,15 @@ export class PlayScene extends Phaser.Scene {
     }
     const { coins } = run;
     const { jumps } = this.sim;
+    // In turns the clock runs only while someone is choosing a jump.
+    const clockOff = setup.party?.run.turn != null && run.secondsLeft === 0;
     const stats = {
-      level: setup.number, coins, jumps, time: Math.ceil(run.secondsLeft), score: levelScore(coins - setup.owed, jumps),
+      level: setup.number, coins, jumps, time: clockOff ? '-' : Math.ceil(run.secondsLeft), score: levelScore(coins - setup.owed, jumps),
     };
     for (const [name, value] of Object.entries(stats)) {
       setText(this.info.querySelector(`[data-stat=${name}]`)!, String(value));
     }
-    this.info.toggleAttribute('data-hurry', run.secondsLeft <= 10);
+    this.info.toggleAttribute('data-hurry', !clockOff && run.secondsLeft <= (setup.party?.run.turn != null ? 5 : 10));
   }
 
   /** Powers switched on and waiting for the next jump or landing. */
@@ -332,7 +370,33 @@ export class PlayScene extends Phaser.Scene {
     this.notice = { text: POWERUPS[id].whyNot, until: performance.now() + 1800 };
   }
 
-  private finish(run: LevelRun): void {
+  /** Shows an emoji over a player's ball. */
+  showEmoji(id: number, n: number): void {
+    this.partyView?.emoji(id, n);
+  }
+
+  /** What to wait for, or nothing when it is time to jump. */
+  private partyHint({ run, members }: PartySetup): string {
+    if (this.finished || run.turn === null) return '';
+    if (run.turn !== run.me) return `${members.find((m) => m.id === run.turn)?.name ?? 'Someone'} is jumping`;
+    const left = run.mine?.state.turns ?? 0;
+    return run.secondsLeft > 0 ? `Your turn. ${left === 1 ? 'Last jump' : `${left} jumps left`}` : '';
+  }
+
+  /** Everyone's score, best first. */
+  private showPlayers({ run, members }: PartySetup): void {
+    const rows = run.balls
+      .map(({ id, state }) => ({ id, name: members.find((m) => m.id === id)?.name ?? '', ball: members.find((m) => m.id === id)?.ball ?? 'red', won: state.status === 1, score: levelScore(state.coins, state.jumps) }))
+      .sort((a, b) => Number(b.won) - Number(a.won) || b.score - a.score);
+    const shown = JSON.stringify([rows, run.turn]);
+    if (shown === this.playersShown) return;
+    this.playersShown = shown;
+    // Names hold only letters, digits and spaces, so they are safe to place in the page.
+    this.players.innerHTML = rows.map((r) => `<li${r.id === run.me ? ' data-me' : ''}${r.id === run.turn ? ' data-turn' : ''}>
+      <i style="background:${ballById(r.ball).main}"></i><span>${r.name}</span>${r.won ? '<em>★</em>' : ''}<b>${r.score}</b></li>`).join('');
+  }
+
+  private finish(run: RunLike): void {
     this.finished = true;
     this.workOutTiming(Infinity);
     this.aim.cancel();
@@ -344,7 +408,9 @@ export class PlayScene extends Phaser.Scene {
     } else {
       sound.play('lose', { gain: 0.6 });
     }
-    this.time.delayedCall(won ? FINISH_PAUSE_MS : TIME_UP_PAUSE_MS, () => this.game.events.emit('level-done', run, this.timings));
+    // The server says when everyone is done.
+    if (!this.solo) return;
+    this.time.delayedCall(won ? FINISH_PAUSE_MS : TIME_UP_PAUSE_MS, () => this.game.events.emit('level-done', this.solo, this.timings));
   }
 
   /** The player chose to cancel, unlike losing focus. */
@@ -553,6 +619,7 @@ export class PlayScene extends Phaser.Scene {
       <button type="button" class="hud-home">Menu</button>
       <button type="button" class="hud-sound"></button>
       <button type="button" class="hud-next">Choose a level</button>
+      <ol class="hud-players"></ol>
       <div class="hud-powers" data-side="${this.setup.side}"></div>`;
     // Until the first press, guess from the device. After that, follow what the player uses.
     this.hud.toggleAttribute('data-touch', matchMedia('(pointer: coarse)').matches);
@@ -563,7 +630,9 @@ export class PlayScene extends Phaser.Scene {
     this.hint = this.hud.querySelector('.hud-hint')!;
     this.lesson = this.hud.querySelector('.hud-lesson')!;
     this.powers = this.hud.querySelector('.hud-powers')!;
+    this.players = this.hud.querySelector('.hud-players')!;
     this.powersShown = '';
+    this.playersShown = '';
     this.hintShown = '';
     // On press, not click: a second finger must work while the first one is aiming.
     this.powers.addEventListener('pointerdown', (event) => {

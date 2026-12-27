@@ -3,7 +3,9 @@ import { PIXELS_PER_METER as PPM, type Vec } from '../sim/constants';
 import { POWERUP_RADIUS } from '../sim/powerups';
 import { POWERUPS } from '../theme/icons';
 import { powerImages } from '../theme/pictures';
-import { COIN_RADIUS, STAR_RADIUS, type LevelRun } from '../sim/levelRun';
+import { COIN_RADIUS, STAR_RADIUS } from '../sim/levelRun';
+
+import type { RunLike } from './runLike';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -25,7 +27,7 @@ export class LevelView {
   private takenFor = 0;
   private time = 0;
 
-  constructor(private readonly scene: Phaser.Scene, private readonly run: LevelRun) {
+  constructor(private readonly scene: Phaser.Scene, private readonly run: RunLike) {
     paint(scene, 'block', 80, drawBlock);
     paint(scene, 'coin', 48, drawCoin);
     paint(scene, 'star', 128, drawStar);
