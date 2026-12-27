@@ -15,6 +15,7 @@ const menu = new Menu((choice) => {
   (document.activeElement as HTMLElement | null)?.blur();
   game.scene.start('play', choice);
 });
+game.events.on('coins', (coins: number) => menu.setCoins(coins));
 game.events.on('menu', (open?: string) => {
   game.scene.stop('play');
   menu.show();

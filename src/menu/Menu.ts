@@ -47,7 +47,7 @@ export class Menu {
     this.root.innerHTML = `
       <canvas class="menu-scene" aria-hidden="true"></canvas>
       <div class="menu-top">
-        <span class="coins"><i aria-hidden="true"></i><span>0<span class="sr"> coins</span></span></span>
+        <span class="coins"><i aria-hidden="true"></i><span><b>0</b><span class="sr"> coins</span></span></span>
         <button type="button" class="tutorial-button">Tutorial</button>
       </div>
       <button type="button" class="poke" aria-label="Bounce the ball"></button>
@@ -130,6 +130,10 @@ export class Menu {
   hide(): void {
     this.root.hidden = true;
     this.backdrop.stop();
+  }
+
+  setCoins(coins: number): void {
+    this.root.querySelector('.coins b')!.textContent = String(coins);
   }
 
   chooseLevel(): void {

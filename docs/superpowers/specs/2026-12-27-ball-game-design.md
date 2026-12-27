@@ -63,7 +63,7 @@ Bought with coins between levels. Each has 3 steps. **(proposed)**
 
 ### Powerups
 
-The five powerups came from the owner. How each is found and used is **(proposed)**.
+The five powerups came from the owner, who also decided that players collect them during the run.
 
 | Powerup | Effect |
 |---|---|
@@ -73,7 +73,7 @@ The five powerups came from the owner. How each is found and used is **(proposed
 | Super bounce | The next landing throws the ball back up at almost full speed |
 | Super speed | A burst of speed in the direction the ball is moving |
 
-- They float in the level, usually off the easy route, and are picked up by touch. **(proposed)**
+- The player collects them during the run by touching them. They float in the level, usually off the easy route.
 - The ball holds one at a time. A new one replaces it. **(proposed)**
 - One button uses it: a button on phones, the space bar on computers. Double jump is used by tapping. **(proposed)**
 - Using one costs no score. The second jump of a double jump does not count as a jump. **(proposed)**
@@ -166,8 +166,8 @@ The owner chose Phaser. Physics runs in Planck, which is separate from Phaser's 
 
 1. Ball, one hill, aim and dashed path. Done.
 2. Start page. Done; the owner will return to its look later.
-3. Realistic ball movement for the three places.
-4. Level 1: buildings, coins, star and score.
+3. Realistic ball movement for the three places. Done; still to be tuned by playing.
+4. Level 1: buildings, coins, star and score. Done.
 5. The five powerups.
 6. Upgrades, shop, and levels 2 and 3.
 7. Session flow, leaderboard and second screen.

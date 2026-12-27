@@ -1,5 +1,5 @@
-import { Chain, Circle, Settings, Vec2, World, type Body } from 'planck';
-import type { Level } from '../levels/testHill';
+import { Box, Chain, Circle, Settings, Vec2, World, type Body, type Contact } from 'planck';
+import type { Block, Level } from '../levels/testHill';
 import { jumpVelocity } from './aim';
 import {
   BALL_RADIUS, BASE_JUMP_SPEED, CONTACT_GRACE_MS, GRAVITY, STEP, type Dir, type Vec,
@@ -8,6 +8,11 @@ import { SURFACES, type Surface } from './surface';
 
 /** Landings slower than this do not bounce, so the player is not left waiting on tiny hops. */
 Settings.velocityThreshold = 2.5;
+
+/** A block hit at least this fast breaks. The weight upgrade will lower this. */
+const SMASH_SPEED = 4;
+/** Share of its speed the ball keeps for each block it breaks. */
+const SMASH_KEEP = 0.85;
 
 const MAX_STEPS_PER_FRAME = 5;
 const GRACE_STEPS = Math.round(CONTACT_GRACE_MS / 1000 / STEP);
@@ -24,11 +29,17 @@ const MAX_PREVIEW_ROLL_STEPS = 30;
 export class BallWorld {
   jumps = 0;
   resting = false;
+  /** Runs after every physics step. */
+  afterStep: (() => void) | null = null;
 
   private readonly world = new World({ gravity: new Vec2(0, GRAVITY) });
   private readonly ball: Body;
   private readonly level: Level;
   private readonly surface: Surface;
+  private readonly blockBodies = new Set<Body>();
+  /** Blocks hit hard enough during the current step. */
+  private readonly breaking = new Set<Body>();
+  private smashed: Required<Block>[] = [];
   private accumulator = 0;
   private stepsSinceContact = Infinity;
   private stepsSinceJump = Infinity;
@@ -57,6 +68,19 @@ export class BallWorld {
     // A rubber ball is hollow, so its weight sits at the rim and it is harder to spin than a disc.
     const mass = this.ball.getMass();
     this.ball.setMassData({ mass, center: new Vec2(0, 0), I: (2 / 3) * mass * BALL_RADIUS ** 2 });
+    for (const block of level.blocks ?? []) this.addBlock(block, 'dynamic');
+    this.world.on('pre-solve', (contact) => this.checkSmash(contact));
+  }
+
+  get blocks(): Required<Block>[] {
+    return [...this.blockBodies].map(blockOf);
+  }
+
+  /** Blocks broken since the last call, for drawing the debris. */
+  takeSmashed(): Required<Block>[] {
+    const taken = this.smashed;
+    this.smashed = [];
+    return taken;
   }
 
   get position(): Vec {
@@ -89,6 +113,7 @@ export class BallWorld {
     while (this.accumulator >= STEP - 1e-9) {
       this.accumulator = Math.max(0, this.accumulator - STEP);
       this.step();
+      this.afterStep?.();
     }
   }
 
@@ -107,6 +132,8 @@ export class BallWorld {
 
   jump(angleDeg: number, dir: Dir): boolean {
     if (!this.canJump()) return false;
+    // After a fall the ball comes back to where it last jumped from.
+    if (this.onGround()) this.lastRest = this.position;
     this.launch(angleDeg, dir);
     this.jumps++;
     return true;
@@ -117,7 +144,9 @@ export class BallWorld {
    * it leaves the ground. It runs a copy of the real physics, so it cannot drift from it.
    */
   predict(angleDeg: number, dir: Dir): Vec[] {
-    const copy = new BallWorld({ ...this.level, spawn: this.position }, this.surface);
+    const copy = new BallWorld({ ...this.level, spawn: this.position, blocks: [] }, this.surface);
+    // The path ends where it meets a building, so the copy only needs them to stand still.
+    for (const block of this.blocks) copy.addBlock(block, 'static');
     copy.ball.setAngle(this.ball.getAngle());
     copy.ball.setAngularVelocity(this.ball.getAngularVelocity());
     copy.launch(angleDeg, dir);
@@ -160,6 +189,9 @@ export class BallWorld {
     }
     this.world.step(STEP);
     this.stepsSinceJump++;
+    this.clearBroken();
+    // Something pushed the resting ball, or a block it leaned on moved.
+    if (this.resting && this.ball.getLinearVelocity().length() > REST_SPEED) this.wake();
 
     if (this.position.y < this.level.killY) {
       this.respawn();
@@ -172,7 +204,7 @@ export class BallWorld {
     if (this.resting) return;
 
     const slow = this.ball.getLinearVelocity().length() < REST_SPEED;
-    this.slowSteps = touching && holds && slow ? this.slowSteps + 1 : 0;
+    this.slowSteps = touching && holds && slow && this.onGround() ? this.slowSteps + 1 : 0;
     if (this.slowSteps >= REST_STEPS) this.rest();
   }
 
@@ -180,6 +212,58 @@ export class BallWorld {
   private groundSlope(): number | null {
     const n = this.groundNormal();
     return n && (Math.acos(Math.min(1, n.y)) * 180) / Math.PI;
+  }
+
+  /** Touching the land itself rather than only a building block. */
+  private onGround(): boolean {
+    if (this.resting) return true;
+    for (let edge = this.ball.getContactList(); edge; edge = edge.next ?? null) {
+      if (edge.contact.isTouching() && edge.other && !this.blockBodies.has(edge.other)) return true;
+    }
+    return false;
+  }
+
+  private addBlock(block: Block, type: 'dynamic' | 'static'): void {
+    const body = this.world.createBody({
+      type, position: new Vec2(block.x, block.y), angle: block.angle ?? 0, awake: false,
+    });
+    body.createFixture({ shape: new Box(0.5, 0.5), density: 0.5, friction: 0.6 });
+    this.blockBodies.add(body);
+  }
+
+  /** A hard hit breaks the block instead of bouncing the ball off it. */
+  private checkSmash(contact: Contact): void {
+    const a = contact.getFixtureA().getBody();
+    const b = contact.getFixtureB().getBody();
+    if (a !== this.ball && b !== this.ball) return;
+    const block = a === this.ball ? b : a;
+    if (!this.blockBodies.has(block) || !block.isDynamic()) return;
+    const normal = contact.getWorldManifold(null)?.normal;
+    if (!normal) return;
+    const v = this.ball.getLinearVelocity();
+    const u = block.getLinearVelocity();
+    const hit = Math.abs((v.x - u.x) * normal.x + (v.y - u.y) * normal.y);
+    if (hit < SMASH_SPEED && !this.breaking.has(block)) return;
+    this.breaking.add(block);
+    contact.setEnabled(false);
+  }
+
+  private clearBroken(): void {
+    for (const body of this.breaking) {
+      this.smashed.push(blockOf(body));
+      this.removeBlock(body);
+      const v = this.ball.getLinearVelocity();
+      this.ball.setLinearVelocity(new Vec2(v.x * SMASH_KEEP, v.y * SMASH_KEEP));
+    }
+    this.breaking.clear();
+    for (const body of this.blockBodies) {
+      if (body.getPosition().y < this.level.killY) this.removeBlock(body);
+    }
+  }
+
+  private removeBlock(body: Body): void {
+    this.blockBodies.delete(body);
+    this.world.destroyBody(body);
   }
 
   private groundNormal(): Vec | null {
@@ -238,6 +322,11 @@ export class BallWorld {
     this.previous = this.position;
     this.stepsSinceJump = Infinity;
   }
+}
+
+function blockOf(body: Body): Required<Block> {
+  const { x, y } = body.getPosition();
+  return { x, y, angle: body.getAngle() };
 }
 
 function toward0(value: number, amount: number): number {

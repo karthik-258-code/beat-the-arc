@@ -1,6 +1,9 @@
 import type { Vec } from '../sim/constants';
 
-export type Level = { ground: Vec[]; spawn: Vec; killY: number };
+/** A 1 m square building block, by its center. */
+export type Block = Vec & { angle?: number };
+
+export type Level = { ground: Vec[]; spawn: Vec; killY: number; blocks?: Block[] };
 
 export const testHill: Level = {
   spawn: { x: 0, y: 0.4 },
