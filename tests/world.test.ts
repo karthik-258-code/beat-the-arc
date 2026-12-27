@@ -22,25 +22,23 @@ const slope = (deg: number): Level => {
   };
 };
 
-test('preview matches the real flight from anywhere on the hill', () => {
+test.each([1, -1] as const)('preview matches the real flight from anywhere on the hill, direction %i', (dir) => {
   const misses: string[] = [];
   for (let x = -9; x <= 53; x += 0.7) {
     if (x > 32.5 && x < 39.5) continue; // the gap
     const start = new BallWorld({ ...testHill, spawn: { x, y: 12 } });
     run(start, 5000);
     const spawn = start.position;
-    for (const dir of [1, -1] as const) {
-      for (let angle = 10; angle <= 85; angle += 15) {
-        const w = new BallWorld({ ...testHill, spawn });
-        run(w, 400);
-        const path = w.predict(angle, dir);
-        w.jump(angle, dir);
-        for (const p of path.slice(1)) {
-          w.advance(MS);
-          if (Math.hypot(w.position.x - p.x, w.position.y - p.y) > 0.02) {
-            misses.push(`x=${x.toFixed(1)} angle=${angle} dir=${dir}`);
-            break;
-          }
+    for (let angle = 10; angle <= 85; angle += 15) {
+      const w = new BallWorld({ ...testHill, spawn });
+      run(w, 400);
+      const path = w.predict(angle, dir);
+      w.jump(angle, dir);
+      for (const p of path.slice(1)) {
+        w.advance(MS);
+        if (Math.hypot(w.position.x - p.x, w.position.y - p.y) > 0.02) {
+          misses.push(`x=${x.toFixed(1)} angle=${angle}`);
+          break;
         }
       }
     }

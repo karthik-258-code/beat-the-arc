@@ -4,10 +4,22 @@ import { testHill } from '../levels/testHill';
 import { AimInput, type AimSource } from '../sim/aimInput';
 import { BALL_RADIUS, PIXELS_PER_METER as PPM, type Dir } from '../sim/constants';
 import { dashes, visiblePath, type Difficulty } from '../sim/preview';
+import { Tutorial, type TutorialStep } from '../sim/tutorial';
 import { BallWorld } from '../sim/world';
+import type { GameChoice } from '../menu/Menu';
+import { ballById } from '../theme/balls';
+import { placeById, type PlaceStyle } from '../theme/places';
 
 /** Height of the world shown on screen, in meters. */
 const VIEW_HEIGHT = 14;
+/** What the tutorial says at each step, for keys or mouse and for touch. */
+const LESSONS: Record<TutorialStep, { keys: string; touch: string }> = {
+  hold: { keys: 'Hold the right arrow key, or hold the mouse to the right of the ball', touch: 'Hold your finger to the right of the ball' },
+  release: { keys: 'The line shows your angle. Let go to jump', touch: 'The line shows your angle. Lift your finger to jump' },
+  cancel: { keys: 'Now hold again, then press Esc to cancel', touch: 'Now hold again, then tap a cross to cancel' },
+  done: { keys: 'You know everything you need', touch: 'You know everything you need' },
+};
+const color = (hex: string) => parseInt(hex.slice(1), 16);
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
 
 export class PlayScene extends Phaser.Scene {
@@ -19,19 +31,32 @@ export class PlayScene extends Phaser.Scene {
   private ball!: BallView;
   private cancelButtons: HTMLButtonElement[] = [];
   private hud!: HTMLDivElement;
+  private info!: HTMLElement;
+  private lesson!: HTMLElement;
+  private choice!: GameChoice;
+  private place!: PlaceStyle;
+  private tutorial: Tutorial | null = null;
 
   constructor() {
     super('play');
   }
 
+  init(choice: GameChoice): void {
+    this.choice = choice;
+    this.difficulty = choice.difficulty;
+    this.place = placeById(choice.place);
+    this.tutorial = choice.tutorial ? new Tutorial() : null;
+  }
+
   create(): void {
+    this.cameras.main.setBackgroundColor(this.place.skyTop);
     this.sim = new BallWorld(testHill);
     this.aim = new AimInput();
     this.terrain = this.add.graphics();
     this.guide = this.add.graphics();
     this.drawTerrain();
 
-    this.ball = new BallView(this, testHill.ground);
+    this.ball = new BallView(this, testHill.ground, ballById(this.choice.ball));
 
     this.fitCamera();
     this.scale.on('resize', this.fitCamera, this);
@@ -51,18 +76,27 @@ export class PlayScene extends Phaser.Scene {
     const p = this.sim.drawPosition;
     this.ball.show(p, this.sim.rotation);
     this.drawGuide();
-    const aiming = this.aim.waiting || this.aim.current(performance.now()) !== null;
-    for (const button of this.cancelButtons) button.style.opacity = aiming ? '1' : '0.35';
-    this.hud.textContent =
-      `Hold to aim, release to jump  |  Jumps: ${this.sim.jumps}  |  ` +
-      `Path: ${this.difficulty} (1 easy, 2 medium, 3 hard)  |  R: restart`;
+    const swinging = this.aim.current(performance.now()) !== null;
+    const holding = swinging || this.aim.waiting;
+    if (swinging) this.tutorial?.on('aim');
+    const touch = this.hud.hasAttribute('data-touch');
+    this.hud.toggleAttribute('data-holding', holding);
+    this.hud.toggleAttribute('data-finished', this.tutorial?.step === 'done');
+    setText(this.info, holding && !touch ? 'Press Esc to cancel' : `Jumps ${this.sim.jumps}`);
+    if (this.tutorial) setText(this.lesson, LESSONS[this.tutorial.step][touch ? 'touch' : 'keys']);
+  }
+
+  /** The player chose to cancel, unlike losing focus. */
+  private cancelJump(): void {
+    if (this.aim.waiting || this.aim.current(performance.now()) !== null) this.tutorial?.on('cancel');
+    this.aim.cancel();
   }
 
   private addInput(): void {
     const start = (source: AimSource, dir: Dir) => this.aim.press(source, dir);
     const finish = (source: AimSource) => {
       const shot = this.aim.release(source, performance.now());
-      if (shot) this.sim.jump(shot.angleDeg, shot.dir);
+      if (shot && this.sim.jump(shot.angleDeg, shot.dir)) this.tutorial?.on('jump');
     };
 
     let holdingPointer: number | null = null;
@@ -85,6 +119,7 @@ export class PlayScene extends Phaser.Scene {
     let heldKey: string | null = null;
     keys.on('keydown', (event: KeyboardEvent) => {
       if (event.repeat) return;
+      this.hud.removeAttribute('data-touch');
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         if (heldKey) return;
         heldKey = event.key;
@@ -92,9 +127,9 @@ export class PlayScene extends Phaser.Scene {
       } else if (['1', '2', '3'].includes(event.key)) {
         this.difficulty = DIFFICULTIES[Number(event.key) - 1];
       } else if (event.key === 'Escape') {
-        this.aim.cancel();
+        this.cancelJump();
       } else if (event.key.toLowerCase() === 'r') {
-        this.scene.restart();
+        this.scene.restart(this.choice);
       }
     });
     keys.on('keyup', (event: KeyboardEvent) => {
@@ -116,21 +151,20 @@ export class PlayScene extends Phaser.Scene {
     this.cancelButtons = (['left', 'right'] as const).map((side) => {
       const button = document.createElement('button');
       button.type = 'button';
+      button.className = 'hud-cancel';
+      button.style[side] = '14px';
       button.tabIndex = -1;
       button.setAttribute('aria-label', 'Cancel jump');
       button.textContent = '\u2715';
-      button.style.cssText =
-        `position:fixed;top:14px;${side}:14px;width:64px;height:64px;border-radius:50%;` +
-        'border:2px solid rgba(255,255,255,.85);background:rgba(16,26,43,.55);color:#fff;' +
-        'font:26px system-ui,sans-serif;touch-action:none;user-select:none;cursor:pointer';
-      document.body.append(button);
+      this.hud.append(button);
       return button;
     });
 
     // Tapping a button cancels, and so does sliding the holding finger or mouse onto one.
     const onPointer = (event: PointerEvent) => {
+      if (event.type === 'pointerdown') this.hud.toggleAttribute('data-touch', event.pointerType === 'touch');
       const under = document.elementFromPoint(event.clientX, event.clientY);
-      if (this.cancelButtons.some((button) => button === under)) this.aim.cancel();
+      if (this.cancelButtons.some((button) => button === under)) this.cancelJump();
     };
     const onLost = () => this.aim.cancel();
     window.addEventListener('pointerdown', onPointer, true);
@@ -140,7 +174,6 @@ export class PlayScene extends Phaser.Scene {
       window.removeEventListener('pointerdown', onPointer, true);
       window.removeEventListener('pointermove', onPointer, true);
       window.removeEventListener('pointercancel', onLost, true);
-      for (const button of this.cancelButtons) button.remove();
     });
   }
 
@@ -155,7 +188,7 @@ export class PlayScene extends Phaser.Scene {
     const floor = 40 * PPM;
     const first = points[0];
     const last = points[points.length - 1];
-    this.terrain.fillStyle(0x2f6b57);
+    this.terrain.fillStyle(color(this.place.ground));
     this.terrain.fillPoints(
       [
         new Phaser.Math.Vector2(first.x - 40 * PPM, floor),
@@ -166,7 +199,7 @@ export class PlayScene extends Phaser.Scene {
       ],
       true,
     );
-    this.terrain.lineStyle(3, 0x9be28f);
+    this.terrain.lineStyle(5, color(this.place.edge));
     this.terrain.strokePoints(points);
   }
 
@@ -197,8 +230,22 @@ export class PlayScene extends Phaser.Scene {
 
   private addHud(): void {
     this.hud = document.createElement('div');
-    this.hud.style.cssText =
-      'position:fixed;top:14px;left:96px;right:96px;text-align:center;color:#fff;font:15px system-ui,sans-serif;pointer-events:none';
+    this.hud.className = 'hud';
+    this.hud.innerHTML = `
+      <div class="hud-info"></div>
+      <div class="hud-lesson" aria-live="polite"></div>
+      <button type="button" class="hud-home">Menu</button>
+      <button type="button" class="hud-next">Choose a level</button>`;
+    // Until the first press, guess from the device. After that, follow what the player uses.
+    this.hud.toggleAttribute('data-touch', matchMedia('(pointer: coarse)').matches);
     document.body.append(this.hud);
+    this.info = this.hud.querySelector('.hud-info')!;
+    this.lesson = this.hud.querySelector('.hud-lesson')!;
+    this.hud.querySelector('.hud-home')!.addEventListener('click', () => this.game.events.emit('menu'));
+    this.hud.querySelector('.hud-next')!.addEventListener('click', () => this.game.events.emit('menu', 'levels'));
   }
+}
+
+function setText(element: HTMLElement, text: string): void {
+  if (element.textContent !== text) element.textContent = text;
 }
