@@ -20,6 +20,7 @@ The player is a ball in a 2D side view. The land has sharp mountains, slopes and
 - Hold to swing the aim, release to jump. The angle is the main skill.
 - The aim swings from flat to straight up and back down, repeating until release. **(proposed)**
 - Pressing on the left or right side of the ball chooses the direction, so a player in a valley can go back. The arrow keys do the same. **(proposed)**
+- A cancel button in each top corner drops the aim without jumping, so either hand can reach one.
 - The ball can jump only while touching a surface. **(proposed)**
 
 ### Terrain sets the angle
@@ -36,7 +37,7 @@ The player is a ball in a 2D side view. The land has sharp mountains, slopes and
 | Mode | Path shown before a jump |
 |---|---|
 | Easy | Full dashed path, up to the first contact |
-| Medium | First quarter of the path **(proposed; the owner had not fixed this)** |
+| Medium | First half of the path |
 | Hard | None |
 
 ### Upgrades

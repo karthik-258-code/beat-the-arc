@@ -3,11 +3,11 @@ import type { Vec } from './constants';
 export type Difficulty = 'easy' | 'medium' | 'hard';
 
 /** Path steps covered by each dash, and by each gap between dashes. */
-const DASH_STEPS = 3;
+const DASH_STEPS = 2;
 
 export function visiblePath(path: Vec[], difficulty: Difficulty): Vec[] {
   if (difficulty === 'hard') return [];
-  if (difficulty === 'medium') return path.slice(0, Math.ceil(path.length / 4));
+  if (difficulty === 'medium') return path.slice(0, Math.ceil(path.length / 2));
   return path;
 }
 

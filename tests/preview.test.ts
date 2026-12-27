@@ -24,7 +24,7 @@ test('a steep jump clears a peak that a 45 degree jump hits', () => {
 test('difficulty trims the path', () => {
   const p = Array.from({ length: 40 }, (_, i) => ({ x: i, y: 0 }));
   expect(visiblePath(p, 'easy')).toHaveLength(40);
-  expect(visiblePath(p, 'medium')).toHaveLength(10);
+  expect(visiblePath(p, 'medium')).toHaveLength(20);
   expect(visiblePath(p, 'hard')).toHaveLength(0);
 });
 

@@ -1,12 +1,13 @@
 import { expect, test } from 'vitest';
 import { aimAngle, jumpVelocity } from '../src/sim/aim';
+import { SWING_MS } from '../src/sim/constants';
 
 test('aim swings flat, up, and back', () => {
   expect(aimAngle(0)).toBe(0);
-  expect(aimAngle(450)).toBeCloseTo(45);
-  expect(aimAngle(900)).toBeCloseTo(90);
-  expect(aimAngle(1350)).toBeCloseTo(45);
-  expect(aimAngle(1800)).toBeCloseTo(0);
+  expect(aimAngle(SWING_MS / 2)).toBeCloseTo(45);
+  expect(aimAngle(SWING_MS)).toBeCloseTo(90);
+  expect(aimAngle(SWING_MS * 1.5)).toBeCloseTo(45);
+  expect(aimAngle(SWING_MS * 2)).toBeCloseTo(0);
 });
 
 test('a very long hold stays in range', () => {
