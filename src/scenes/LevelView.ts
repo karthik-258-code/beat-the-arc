@@ -2,9 +2,15 @@ import * as Phaser from 'phaser';
 import { PIXELS_PER_METER as PPM, type Vec } from '../sim/constants';
 import { POWERUP_RADIUS } from '../sim/powerups';
 import { POWERUPS } from '../theme/icons';
+import { powerImages } from '../theme/pictures';
 import { COIN_RADIUS, STAR_RADIUS, type LevelRun } from '../sim/levelRun';
 
 type Ctx = CanvasRenderingContext2D;
+
+export const STAR_TAKE_SECONDS = 0.75;
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+/** Grows as it jumps up, then shrinks into the ball. */
+const starScale = (t: number) => (1 + Math.sin(t * Math.PI) * 0.7) * (1 - t ** 4 * 0.85);
 
 /** Draws what a level adds to the land: buildings, coins, the star and flying debris. */
 export class LevelView {
@@ -13,6 +19,10 @@ export class LevelView {
   private readonly powerups: Phaser.GameObjects.Image[];
   private readonly star: Phaser.GameObjects.Image;
   private readonly debris: Phaser.GameObjects.Particles.ParticleEmitter;
+  private readonly sparks: Phaser.GameObjects.Particles.ParticleEmitter;
+  private readonly starSize = STAR_RADIUS * 2.3 * PPM;
+  /** Seconds since the ball reached the star. */
+  private takenFor = 0;
   private time = 0;
 
   constructor(private readonly scene: Phaser.Scene, private readonly run: LevelRun) {
@@ -29,15 +39,19 @@ export class LevelView {
     this.coins = run.level.coins.map((c) => scene.add.image(c.x * PPM, -c.y * PPM, 'coin').setDisplaySize(coinSize, coinSize));
     this.powerups = run.level.powerups.map((spot) => {
       const { color, path } = POWERUPS[spot.id];
-      paint(scene, `powerup-${spot.id}`, 96, (c) => drawPowerup(c, color, path));
+      paint(scene, `powerup-${spot.id}`, 96, (c) => drawPowerup(c, color, path, powerImages[spot.id]));
       const size = POWERUP_RADIUS * 2.3 * PPM;
       return scene.add.image(spot.x * PPM, -spot.y * PPM, `powerup-${spot.id}`).setDisplaySize(size, size);
     });
-    const starSize = STAR_RADIUS * 2.3 * PPM;
-    this.star = scene.add.image(run.level.star.x * PPM, -run.level.star.y * PPM, 'star').setDisplaySize(starSize, starSize);
+    this.star = scene.add.image(run.level.star.x * PPM, -run.level.star.y * PPM, 'star').setDisplaySize(this.starSize, this.starSize);
     this.debris = scene.add.particles(0, 0, 'chip', {
       speed: { min: 60, max: 300 }, gravityY: 700, lifespan: 800,
       rotate: { start: 0, end: 540 }, scale: { start: 1, end: 0.4 }, emitting: false,
+    });
+    paint(scene, 'spark', 24, drawSpark);
+    this.sparks = scene.add.particles(0, 0, 'spark', {
+      speed: { min: 80, max: 420 }, gravityY: 260, lifespan: { min: 500, max: 1000 },
+      rotate: { start: 0, end: 360 }, scale: { start: 1.1, end: 0 }, emitting: false,
     });
   }
 
@@ -57,8 +71,27 @@ export class LevelView {
 
     this.float(this.coins, level.coins, taken, 0.05);
     this.float(this.powerups, level.powerups, takenPowerups, 0.12);
-    this.star.setRotation(Math.sin(this.time * 1.5) * 0.15);
+    if (this.run.status === 'won') this.collectStar(deltaMs / 1000);
+    else this.star.setRotation(Math.sin(this.time * 1.5) * 0.15);
     return smashed.length;
+  }
+
+  /** The star jumps up, spins, and flies into the ball. */
+  private collectStar(seconds: number): void {
+    if (!this.star.visible) return;
+    const at = this.run.level.star;
+    if (this.takenFor === 0) this.sparks.explode(18, at.x * PPM, -at.y * PPM);
+    this.takenFor += seconds;
+    const t = Math.min(1, this.takenFor / STAR_TAKE_SECONDS);
+    const pull = t * t * t;
+    const ball = this.run.world.drawPosition;
+    this.star
+      .setPosition(mix(at.x, ball.x, pull) * PPM, -(mix(at.y, ball.y, pull) + Math.sin(t * Math.PI) * 1.1) * PPM)
+      .setRotation(t * Math.PI * 4)
+      .setDisplaySize(this.starSize * starScale(t), this.starSize * starScale(t));
+    if (t < 1) return;
+    this.star.setVisible(false);
+    this.sparks.explode(40, ball.x * PPM, -ball.y * PPM);
   }
 
   /** Bobs the items still in the level, and lifts away the ones just collected. */
@@ -73,14 +106,19 @@ export class LevelView {
   }
 }
 
-function drawPowerup(c: Ctx, color: string, path: string): void {
+function drawPowerup(c: Ctx, color: string, path: string, picture: HTMLImageElement): void {
   c.beginPath();
   c.arc(0, 0, 42, 0, Math.PI * 2);
-  c.fillStyle = color;
+  c.fillStyle = picture.complete ? '#f3f1e8' : color;
   c.fill();
-  c.strokeStyle = '#ffffff';
+  c.strokeStyle = picture.complete ? color : '#ffffff';
   c.lineWidth = 7;
   c.stroke();
+  if (picture.complete) {
+    c.drawImage(picture, -29, -29, 58, 58);
+    return;
+  }
+  c.strokeStyle = '#ffffff';
   c.scale(2.2, 2.2);
   c.translate(-12, -12);
   c.lineWidth = 2.6;
@@ -129,6 +167,17 @@ function drawCoin(c: Ctx): void {
   c.strokeStyle = '#7d4d00';
   c.lineWidth = 2;
   c.stroke();
+}
+
+function drawSpark(c: Ctx): void {
+  c.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const r = i % 2 === 0 ? 11 : 3.5;
+    c.lineTo(Math.cos((i * Math.PI) / 4) * r, Math.sin((i * Math.PI) / 4) * r);
+  }
+  c.closePath();
+  c.fillStyle = '#ffe27a';
+  c.fill();
 }
 
 function drawStar(c: Ctx): void {

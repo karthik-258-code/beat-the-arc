@@ -29,6 +29,13 @@ export class Player {
     return UPGRADE_PRICES[this.upgrades[id]] ?? null;
   }
 
+  /** Pays for something that only changes looks or places, so it never comes off a score. */
+  pay(price: number): boolean {
+    if (price > this.coins) return false;
+    this.coins -= price;
+    return true;
+  }
+
   buy(id: UpgradeId): boolean {
     const price = this.price(id);
     if (price === null || price > this.coins) return false;

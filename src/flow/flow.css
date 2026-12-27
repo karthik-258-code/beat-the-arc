@@ -1,34 +1,36 @@
 .flow-panel {
   position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 2;
   width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 16px); overflow: auto; box-sizing: border-box;
-  padding: 22px 24px 26px; border-radius: 24px; background: var(--panel); color: var(--panel-ink);
-  font: 600 17px/1.3 'Baloo 2', system-ui, sans-serif; outline: 0; user-select: none;
+  padding: 22px 24px; border: 4px solid var(--line); border-radius: 8px; box-shadow: inset 0 3px 0 #fff4; background: linear-gradient(var(--panel), var(--panel-deep)); color: var(--panel-ink);
+  font: 600 20px/1.25 var(--type); outline: 0; user-select: none;
 }
-.flow-panel h2 { margin: 0 0 8px; font: 400 28px/1.1 'Titan One', system-ui, sans-serif; }
+.flow-panel h2 { margin: 0 0 8px; font: 700 34px/1.1 var(--type); }
+.flow-panel h2 { display: flex; align-items: center; gap: 12px; }
+.flow-panel h2 .pic { width: 58px; }
 .flow-panel p { margin: 0 0 12px; }
 .flow-panel button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
 .flow-panel button:focus-visible, .flow-panel input:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
 .flow-panel .go {
-  padding: 12px 22px 14px; border-radius: 16px; background: var(--ball); color: var(--ball-ink);
-  font: 400 22px 'Titan One', system-ui, sans-serif; box-shadow: 0 6px 0 var(--ball-dark);
+  padding: 10px 22px; border: 4px solid var(--line); border-radius: 6px; background: var(--go); color: var(--ball-ink);
+  font: 700 28px var(--type); box-shadow: inset 0 3px 0 #fff8, inset 0 -6px 0 #0003;
 }
 .flow-panel .go:disabled { opacity: .55; cursor: not-allowed; }
 .flow-panel dl { margin: 0 0 14px; }
 .flow-panel dl div { display: flex; justify-content: space-between; padding: 3px 0; }
 .flow-panel dd { margin: 0; font-variant-numeric: tabular-nums; }
-.flow-panel .total { margin-top: 6px; border-top: 3px solid var(--trim); font: 400 28px/1.4 'Titan One', system-ui, sans-serif; }
+.flow-panel .total { margin-top: 6px; border-top: 3px solid var(--trim); font: 700 34px/1.4 var(--type); }
 .panel-actions { display: flex; gap: 12px; margin-top: 16px; }
 .panel-actions .go { flex: 1; }
-.flow-panel .quiet { padding: 10px 22px; border-radius: 16px; background: var(--panel-deep); }
+.flow-panel .quiet { padding: 10px 22px; border: 3px solid var(--line); border-radius: 6px; background: linear-gradient(#56606a, #2d3339); box-shadow: inset 0 2px 0 #fff4; }
 .rank form div { display: flex; gap: 12px; margin-top: 8px; }
 .rank input {
-  width: 5em; box-sizing: border-box; padding: 6px 10px; border: 0; border-radius: 14px; background: var(--card); color: var(--card-ink);
-  font: 400 26px/1.2 'Titan One', system-ui, sans-serif; text-align: center; user-select: text;
+  width: 5em; box-sizing: border-box; padding: 6px 10px; border: 3px solid var(--line); border-radius: 6px; background: var(--card); color: var(--card-ink);
+  font: 700 32px/1.2 var(--type); text-align: center; user-select: text;
 }
 
 .boards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 14px; }
-.one-board { padding: 12px 14px; border-radius: 16px; background: var(--panel-deep); color: var(--panel-ink); }
-.one-board h3 { margin: 0 0 6px; font: 400 20px/1.2 'Titan One', system-ui, sans-serif; }
+.one-board { padding: 12px 14px; border: 3px solid var(--line); border-radius: 6px; background: var(--panel-deep); color: var(--panel-ink); }
+.one-board h3 { margin: 0 0 6px; font: 700 26px/1.2 var(--type); }
 .one-board p { margin: 0; }
 .one-board table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .one-board th, .one-board td { padding: 3px 4px; text-align: right; font-weight: 600; }
@@ -38,9 +40,9 @@
 
 .board-window {
   position: fixed; inset: 0; overflow: auto; box-sizing: border-box; padding: 4vh 4vw; background: var(--panel); color: var(--panel-ink);
-  font: 600 clamp(16px, 1.7vw, 34px)/1.35 'Baloo 2', system-ui, sans-serif;
+  font: 600 clamp(16px, 1.7vw, 34px)/1.35 var(--type);
 }
-.board-window h1 { margin: 0 0 3vh; font: 400 clamp(32px, 5vw, 96px)/1 'Titan One', system-ui, sans-serif; }
+.board-window h1 { margin: 0 0 3vh; font: 700 clamp(36px, 5.6vw, 110px)/1 var(--type); }
 .board-window .one-board h3 { font-size: 1.6em; }
 
 @media (max-width: 560px) {

@@ -63,3 +63,14 @@ test('running out of time loses the coins', () => {
   expect(r.coins).toBe(0);
   expect(r.score).toBe(0);
 });
+
+test('after a win the ball rolls on, but nothing more is counted', () => {
+  const run = new LevelRun({ ...LEVELS[0], coins: [{ x: 3, y: 0.4 }], star: { x: 0.5, y: 0.4 } }, SURFACES.grass);
+  run.advance(STEP * 1000);
+  expect(run.status).toBe('won');
+  const left = run.secondsLeft;
+  run.world.jump(20, 1);
+  for (let i = 0; i < 90; i++) run.advance(STEP * 1000);
+  expect(run.world.position.x).toBeGreaterThan(3);
+  expect([run.status, run.taken.size, run.secondsLeft]).toEqual(['won', 0, left]);
+});

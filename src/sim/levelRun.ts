@@ -36,7 +36,8 @@ export class LevelRun {
   }
 
   advance(frameMs: number): void {
-    if (this.status === 'playing') this.world.advance(frameMs);
+    // After a win the ball rolls on while the star is collected. Nothing is counted any more.
+    if (this.status !== 'lost') this.world.advance(frameMs);
   }
 
   count(id: PowerupId): number {

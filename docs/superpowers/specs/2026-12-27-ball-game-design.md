@@ -20,7 +20,7 @@ The player is a ball in a 2D side view. The land has sharp mountains, slopes and
 - Hold to swing the aim, release to jump. The angle is the main skill.
 - The aim swings from flat to straight up and back down, repeating until release. **(proposed)**
 - Pressing on the left or right side of the ball chooses the direction, so a player in a valley can go back. On a keyboard, A jumps left and D jumps right. The arrow keys do the same.
-- The Controls tab on the start page changes any key: both jumps, each power, cancel and sound. Taking a key that is in use swaps the two. The keys are saved on that computer, and Reset keys brings the starting ones back. Phones do not show this tab.
+- Settings on the start page change any key: both jumps, each power, cancel and sound. Taking a key that is in use swaps the two. The keys are saved on that computer, and Reset keys brings the starting ones back. Phones show only the choice of side for the power buttons.
 - A cancel button in each top corner drops the aim without jumping, so either hand can reach one.
 - The ball can jump only while touching a surface. **(proposed)**
 
@@ -33,15 +33,33 @@ The player is a ball in a 2D side view. The land has sharp mountains, slopes and
 | Building | A low, fast hit |
 | Peak beyond base power | A power upgrade, or another route by a plateau or bounce |
 
-### Places
+### Stages
 
-Each place changes how the ball moves. The dashed path always includes the place's effects.
+Each stage changes how the ball moves. The dashed path always includes the stage's effects. The code calls a stage a place.
 
-| Place | Ball movement |
+| Stage | Ball movement |
 |---|---|
 | Grass hills | Medium bounce. Grass slows a rolling ball steadily. Blades bend as the ball passes. |
 | Windy canyon | Higher bounce on rock. A steady wind pushes the ball in the air. Its direction and strength are shown. |
 | Ice peaks | Low friction. The ball slides far and holds only gentle slopes. |
+
+### Start page
+
+One big picture at a time, moved with the arrows, a swipe or the jump keys. Four buttons along the bottom choose what to look at: Stage, Ball, Power and Upgrades. Start is beside them, in the color of the chosen ball. The stage in the middle fills the background, even before it is bought. Starting while a locked picture is in the middle uses the last one owned.
+
+### Buying balls and stages
+
+| Ball | Coins | | Stage | Coins |
+|---|---|---|---|---|
+| Red rubber | Free | | Grass hills | Free |
+| Beach ball | 3 | | Windy canyon | 4 |
+| Tennis ball | 4 | | Ice peaks | 8 |
+| Basketball | 5 | | | |
+| Marble | 7 | | | |
+| Bowling ball | 9 | | | |
+| Golden ball | 15 | | | |
+
+A level holds 12 or 13 coins, so one good run buys almost anything. Balls differ only in looks. Buying a ball or a stage uses coins but does not lower a score, unlike an upgrade. What is bought stays bought on that computer. **(proposed)**
 
 ### Difficulty
 
@@ -86,7 +104,7 @@ The five powerups came from the owner, who also decided that players collect the
 
 ### Score
 
-**Final score = value of coins left - jump penalty.** Spending coins lowers the score.
+**Final score = value of coins left - jump penalty.** Spending coins on upgrades lowers the score.
 
 - Starting values: a coin is worth 100 and a jump costs 25. Playtests will tune these. **(proposed)**
 - The score cannot go below zero. **(proposed)**
@@ -100,10 +118,10 @@ The owner decided that a player plays one level at a time.
 1. Title screen. After 45 seconds with nobody touching it, the game plays itself to attract people. Any key or touch returns to the title screen. These runs are not scored.
 2. Choose a level, then Easy, Medium or Hard. Finishing a level opens the next one on that computer.
 3. Play the level, at most 60 seconds.
-4. Score screen: coins, jumps, score and rank. Enter three initials.
+4. At the star, it jumps up, spins and flies into the ball. The score screen follows: coins, jumps, score and rank. Enter three initials.
 5. Choose Next level, Play again or Menu. Nothing starts by itself.
 
-Coins from finished levels go into a wallet for upgrades. Coins spent come off the next winning score. After 45 seconds without a touch, the game returns to the title, and the wallet and upgrades reset for the next player.
+Coins from finished levels go into a wallet. Coins spent on upgrades come off the next winning score. After 45 seconds without a touch, the game returns to the title, and the wallet and upgrades reset for the next player.
 
 Levels are fixed and hand-made, so every player gets the same challenge. Level 1 teaches the jump, level 2 adds buildings, and level 3 has the tall peaks.
 
@@ -165,6 +183,8 @@ The owner chose Phaser. Physics runs in Planck, which is separate from Phaser's 
 
 - Grass hills background: made with the Z-Image-Turbo model (Apache 2.0 license), seed 11, with this prompt: "Hand-painted gouache background for a 2D side-scrolling game, wide panorama of rolling green hills, layered soft meadows, small distant trees and a winding path, bright blue sky with a few soft brushed clouds, warm morning light, visible paint texture, calm lower third with simple hills, no characters, no text, no buildings, no frame"
 - Canyon and ice backgrounds: painted by our own script, `tools/paint_places.py`.
+- Balls: painted by our own code, `src/theme/ballArt.ts`. Object pictures: drawn by our own code, `src/theme/pictures.ts`.
+- Lettering: Barlow Condensed (SIL Open Font License).
 - All effects and the three songs: made by our own script, `tools/make_sounds.py`, which models how real objects ring, bounce and break. No recordings or samples are used.
 - Wind and rolling noise: made while the game runs, from the place and the ball's speed.
 - Sounds that repeat often have several takes, and each play changes pitch and loudness a little.
@@ -181,7 +201,7 @@ The owner chose Phaser. Physics runs in Planck, which is separate from Phaser's 
 ## Build order
 
 1. Ball, one hill, aim and dashed path. Done.
-2. Start page. Done; the owner will return to its look later.
+2. Start page. Done, then rebuilt around big pictures with balls and stages to buy.
 3. Realistic ball movement for the three places. Done; still to be tuned by playing.
 4. Level 1: buildings, coins, star and score. Done.
 5. The five powerups. Done, and they stack.

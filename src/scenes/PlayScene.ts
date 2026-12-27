@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { BallView } from './BallView';
-import { LevelView } from './LevelView';
+import { LevelView, STAR_TAKE_SECONDS } from './LevelView';
 import { PlaceView } from './PlaceView';
 import { Scenery } from './Scenery';
 import { controls, type Action } from '../controls/Controls';
@@ -18,7 +18,8 @@ import { sound } from '../sound/Sound';
 import { ballById, type BallId } from '../theme/balls';
 import type { Side } from '../menu/Menu';
 import type { PowerupId } from '../sim/powerups';
-import { icon, POWER_ORDER, POWERUPS } from '../theme/icons';
+import { POWER_ORDER, POWERUPS } from '../theme/icons';
+import { powerPic } from '../theme/pictures';
 import { placeById, type PlaceId, type PlaceStyle } from '../theme/places';
 
 /** At least this much of the world is shown each way, in meters. */
@@ -36,8 +37,9 @@ const STATS = [['level', 'Level'], ['coins', 'Coins'], ['jumps', 'Jumps'], ['tim
 const color = (hex: string) => parseInt(hex.slice(1), 16);
 /** A press shorter than this is a tap, which uses a held Double jump in the air. */
 const TAP_MS = 250;
-/** Lets the player see the ball reach the star before the result covers it. */
-const FINISH_PAUSE_MS = 700;
+/** Lets the player see the star fly into the ball before the result covers it. */
+const FINISH_PAUSE_MS = 1500;
+const TIME_UP_PAUSE_MS = 700;
 
 export type SceneSetup = {
   ball: BallId;
@@ -58,7 +60,7 @@ export type SceneSetup = {
 };
 
 /** Solid balls add a hard knock when they land. */
-const HARD_BALLS: BallId[] = ['marble', 'bowling'];
+const HARD_BALLS: BallId[] = ['marble', 'bowling', 'gold'];
 const POWER_SOUNDS: Record<PowerupId, string> = {
   powerball: 'power', superBounce: 'power', superSpeed: 'speed', rewind: 'rewind', double: 'jump',
 };
@@ -273,10 +275,10 @@ export class PlayScene extends Phaser.Scene {
     if (shown === this.powersShown) return;
     this.powersShown = shown;
     this.powers.innerHTML = held.map((id) => {
-      const { name, color: fill, path } = POWERUPS[id];
+      const { name, color: fill } = POWERUPS[id];
       const count = run!.count(id);
       return `<button type="button" tabindex="-1" data-power="${id}" style="--power:${fill}" aria-label="${name}, ${count}">
-        ${icon(path, 32)}<kbd>${controls.label(id)}</kbd>${count > 1 ? `<b>${count}</b>` : ''}</button>`;
+        ${powerPic[id]()}<kbd>${controls.label(id)}</kbd>${count > 1 ? `<b>${count}</b>` : ''}</button>`;
     }).join('');
   }
 
@@ -293,8 +295,15 @@ export class PlayScene extends Phaser.Scene {
   private finish(run: LevelRun): void {
     this.finished = true;
     this.aim.cancel();
-    sound.play(run.status === 'won' ? 'win' : 'lose', { gain: 0.6 });
-    this.time.delayedCall(FINISH_PAUSE_MS, () => this.game.events.emit('level-done', run));
+    const won = run.status === 'won';
+    if (won) {
+      sound.play('pickup', { gain: 0.5 });
+      sound.play('win', { gain: 0.6, delay: STAR_TAKE_SECONDS });
+      this.notice = { text: 'Star collected!', until: Infinity };
+    } else {
+      sound.play('lose', { gain: 0.6 });
+    }
+    this.time.delayedCall(won ? FINISH_PAUSE_MS : TIME_UP_PAUSE_MS, () => this.game.events.emit('level-done', run));
   }
 
   /** The player chose to cancel, unlike losing focus. */

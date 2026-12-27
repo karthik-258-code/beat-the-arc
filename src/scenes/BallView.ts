@@ -1,37 +1,38 @@
 import * as Phaser from 'phaser';
 import type { BallStyle } from '../theme/balls';
-import { drawBase, drawLight, drawMarkings } from '../theme/drawBall';
+import { ART_SIZE, ballLight, ballSkin } from '../theme/ballArt';
 import { BALL_RADIUS, PIXELS_PER_METER as PPM, type Vec } from '../sim/constants';
 
 const TEXTURE = 192;
 const R = TEXTURE / 2 - 2;
+const IN_GAME_SIZE = 80;
 
 /**
- * The chosen ball. Its markings turn with it while the light and shade stay still,
+ * The chosen ball. Its skin turns with it while the light and shade stay still,
  * which is what makes a rolling ball look solid.
  */
 export class BallView {
   readonly body: Phaser.GameObjects.Container;
-  private readonly markings: Phaser.GameObjects.Image;
+  private readonly skin: Phaser.GameObjects.Image;
   private readonly shadow: Phaser.GameObjects.Image;
   private readonly ground: Vec[];
 
   constructor(scene: Phaser.Scene, ground: Vec[], ball: BallStyle) {
     this.ground = ground;
-    const base = `ball-base-${ball.id}`;
-    const markings = `ball-markings-${ball.id}`;
-    paint(scene, base, (c) => drawBase(c, R, ball));
-    paint(scene, markings, (c) => drawMarkings(c, R, ball));
-    paint(scene, 'ball-light', (c) => drawLight(c, R));
+    const skin = `ball-skin-${ball.id}`;
+    const light = `ball-light-${ball.id}`;
+    if (!scene.textures.exists(skin)) {
+      scene.textures.addCanvas(skin, shrink(ballSkin(ball.id)));
+      scene.textures.addCanvas(light, shrink(ballLight(ball.id)));
+    }
     paint(scene, 'ball-shadow', drawShadow);
 
-    const scale = (BALL_RADIUS * PPM) / R;
+    const size = (BALL_RADIUS * 2 * PPM * ART_SIZE) / (ART_SIZE - 2);
     this.shadow = scene.add.image(0, 0, 'ball-shadow');
-    this.markings = scene.add.image(0, 0, markings).setScale(scale);
+    this.skin = scene.add.image(0, 0, skin).setDisplaySize(size, size);
     this.body = scene.add.container(0, 0, [
-      scene.add.image(0, 0, base).setScale(scale),
-      this.markings,
-      scene.add.image(0, 0, 'ball-light').setScale(scale),
+      this.skin,
+      scene.add.image(0, 0, light).setDisplaySize(size, size),
     ]);
   }
 
@@ -45,7 +46,7 @@ export class BallView {
 
   show(p: Vec, rotation: number): void {
     this.body.setPosition(p.x * PPM, -p.y * PPM);
-    this.markings.setRotation(-rotation);
+    this.skin.setRotation(-rotation);
 
     const below = groundBelow(this.ground, p);
     this.shadow.setVisible(below !== null);
@@ -59,6 +60,16 @@ export class BallView {
       .setDisplaySize(width, width * 0.22)
       .setAlpha(0.55 / (1 + height));
   }
+}
+
+/** The game shows the ball small. Shrinking it well once keeps it from looking jagged as it turns. */
+function shrink(picture: HTMLCanvasElement): HTMLCanvasElement {
+  const small = document.createElement('canvas');
+  small.width = small.height = IN_GAME_SIZE;
+  const c = small.getContext('2d')!;
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(picture, 0, 0, IN_GAME_SIZE, IN_GAME_SIZE);
+  return small;
 }
 
 function groundBelow(ground: Vec[], p: Vec): { y: number; slope: number } | null {

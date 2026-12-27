@@ -8,6 +8,7 @@ import { COIN_VALUE, JUMP_COST, type LevelRun } from '../sim/levelRun';
 import { Player } from '../sim/player';
 import { NO_UPGRADES } from '../sim/upgrades';
 import { sound } from '../sound/Sound';
+import { starPic } from '../theme/pictures';
 import { boardsHtml } from './boards';
 
 /** After this long with nobody touching the game, it gets ready for the next player and plays itself. */
@@ -15,7 +16,7 @@ const IDLE_MS = 45_000;
 
 const DEMO_PAUSE_MS = 1500;
 const DEMO_PLACES = ['grass', 'canyon', 'ice'] as const;
-const DEMO_BALLS = ['red', 'beach', 'basket', 'tennis'] as const;
+const DEMO_BALLS = ['red', 'gold', 'basket', 'marble'] as const;
 
 const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 
@@ -97,7 +98,7 @@ export class Flow {
     }, DEMO_PAUSE_MS);
   }
 
-  /** Plays the levels in turn, each in another place with another ball. */
+  /** Plays the levels in turn, each on another stage with another ball. */
   private showDemo(): void {
     const n = this.demo!;
     const place = DEMO_PLACES[n % DEMO_PLACES.length];
@@ -134,7 +135,7 @@ export class Flow {
     const hasNext = choice.level + 1 < this.menu.openLevels;
     const minus = (n: number) => (n ? `-${n}` : '0');
     const panel = this.openPanel(won ? `
-      <h2>Level ${choice.level + 1} complete</h2>
+      <h2>${starPic()}Level ${choice.level + 1} complete</h2>
       <dl>
         <div><dt>Coins ${coins}</dt><dd>${coins * COIN_VALUE}</dd></div>
         <div><dt>Jumps ${jumps}</dt><dd>${minus(jumps * JUMP_COST)}</dd></div>

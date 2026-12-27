@@ -1,5 +1,5 @@
 import { controls } from '../controls/Controls';
-import { icon } from '../theme/icons';
+import { speakerPic } from '../theme/pictures';
 import type { PlaceId } from '../theme/places';
 
 const FILES = import.meta.glob<string>('../assets/sound/*.mp3', { eager: true, query: '?url', import: 'default' });
@@ -9,7 +9,6 @@ const URLS = new Map(Object.entries(FILES).map(([path, url]) => [path.slice(path
 const SONG_SECONDS: Record<PlaceId, number> = { grass: 36.2264, canyon: 32.7273, ice: 31.3043 };
 const MUTE_KEY = 'ball-game.muted.v1';
 const MUSIC_LEVEL = 0.32;
-const SPEAKER = 'M4 9v6h4l5 4V5L8 9z';
 
 type Options = { gain?: number; rate?: number; delay?: number };
 
@@ -221,7 +220,7 @@ class Sound {
   }
 
   private label(button: HTMLButtonElement): void {
-    button.innerHTML = icon(SPEAKER + (this.muted ? 'M17 9l5 6M22 9l-5 6' : 'M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11'), 24);
+    button.innerHTML = `${speakerPic(!this.muted)}<span>Sound</span>`;
     button.setAttribute('aria-label', this.muted ? 'Turn sound on' : 'Turn sound off');
   }
 }
