@@ -1,6 +1,7 @@
+import { cleanName } from './names';
 import type { Difficulty } from './preview';
 
-export type Score = { initials: string; score: number; jumps: number; seconds: number };
+export type Score = { name: string; score: number; jumps: number; seconds: number };
 export type StoreLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 /** One board for each level and difficulty, such as `1-easy`. */
 type Boards = Record<string, Score[]>;
@@ -8,15 +9,11 @@ type Boards = Record<string, Score[]>;
 export const SCORES_KEY = 'ball-game.scores.v2';
 const SHOWN = 10;
 
-const BOARD_NAME = /^[1-9]-(easy|medium|hard)$/;
+const BOARD_NAME = /^[1-9]\d?-(easy|medium|hard)$/;
 const nameOf = (level: number, difficulty: Difficulty) => `${level + 1}-${difficulty}`;
-type Result = Omit<Score, 'initials'>;
+type Result = Omit<Score, 'name'>;
 /** Sorts the better result first. */
 export const better = (a: Result, b: Result) => b.score - a.score || a.jumps - b.jumps || a.seconds - b.seconds;
-
-export function cleanInitials(text: string): string {
-  return text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
-}
 
 /** Best scores for each level and difficulty, kept on this computer. Works without internet. */
 export class Leaderboard {
@@ -68,7 +65,7 @@ export class Leaderboard {
       const raw = JSON.parse(this.store.getItem(SCORES_KEY) ?? '{}') as Record<string, unknown>;
       const boards: Boards = {};
       for (const [name, list] of Object.entries(raw)) {
-        if (BOARD_NAME.test(name) && Array.isArray(list)) boards[name] = list.filter(isScore).sort(better).slice(0, SHOWN);
+        if (BOARD_NAME.test(name) && Array.isArray(list)) boards[name] = list.map(withName).filter(isScore).sort(better).slice(0, SHOWN);
       }
       return boards;
     } catch {
@@ -77,11 +74,16 @@ export class Leaderboard {
   }
 }
 
+/** Scores saved before usernames have initials instead. */
+function withName(value: unknown): unknown {
+  return typeof value === 'object' && value !== null && 'initials' in value ? { name: value.initials, ...value } : value;
+}
+
 function isScore(value: unknown): value is Score {
   const s = value as Score | null;
   return (
     typeof s === 'object' && s !== null &&
-    typeof s.initials === 'string' && cleanInitials(s.initials) === s.initials &&
+    typeof s.name === 'string' && cleanName(s.name) === s.name &&
     [s.score, s.jumps, s.seconds].every((n) => Number.isFinite(n))
   );
 }

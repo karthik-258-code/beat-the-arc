@@ -10,7 +10,7 @@ const memory = (start?: string) => {
   let value = start ?? null;
   return { getItem: () => value, setItem: (_: string, v: string) => void (value = v), removeItem: () => void (value = null) };
 };
-const run = (score: number, jumps = 5, seconds = 20) => ({ score, jumps, seconds, track: [0, 0, 1, 1] });
+const run = (score: number, jumps = 5, seconds = 20) => ({ name: 'Ann', score, jumps, seconds, track: [0, 0, 1, 1] });
 const pros = [run(400), run(500), run(600)];
 
 test('the computer sets the first run to beat, and a better run takes its place', () => {
@@ -19,7 +19,7 @@ test('the computer sets the first run to beat, and a better run takes its place'
   expect(ghosts.best(0, 'easy')).toMatchObject({ name: PRO, score: 400 });
   expect(ghosts.offer(0, 'easy', run(375))).toBe(false);
   expect(ghosts.offer(0, 'easy', run(425))).toBe(true);
-  expect(new Ghosts(store, pros).best(0, 'easy')).toMatchObject({ name: '', score: 425 });
+  expect(new Ghosts(store, pros).best(0, 'easy')).toMatchObject({ name: 'Ann', score: 425 });
   expect(ghosts.best(0, 'hard').score).toBe(400);
   expect(ghosts.best(1, 'easy').score).toBe(500);
 });
@@ -31,16 +31,6 @@ test('equal scores go to fewer jumps, then less time, as on the board', () => {
   expect(ghosts.offer(0, 'easy', run(400, 4, 30))).toBe(true);
 });
 
-test('initials go on a new best run only, never on the computer or on someone else', () => {
-  const ghosts = new Ghosts(memory(), pros);
-  ghosts.sign(0, 'easy', 'AAA');
-  expect(ghosts.best(0, 'easy').name).toBe(PRO);
-  ghosts.offer(0, 'easy', run(500));
-  ghosts.sign(0, 'easy', 'AAA');
-  ghosts.sign(0, 'easy', 'BBB');
-  expect(ghosts.best(0, 'easy').name).toBe('AAA');
-});
-
 test('clearing brings the computer back, and damaged runs are dropped', () => {
   const store = memory();
   const ghosts = new Ghosts(store, pros);
@@ -48,7 +38,7 @@ test('clearing brings the computer back, and damaged runs are dropped', () => {
   ghosts.clear();
   expect(ghosts.best(0, 'easy').name).toBe(PRO);
   const bad = [{ ...run(900), track: [1] }, { ...run(900), track: [1, 'x'] }, { ...run(900), name: '<b>' }, null];
-  for (const ghost of bad.map((g) => g && { name: 'AAA', ...g })) {
+  for (const ghost of bad.map((g) => g && { ...g })) {
     expect(new Ghosts(memory(JSON.stringify({ '1-easy': ghost })), pros).best(0, 'easy').score).toBe(400);
   }
   expect(new Ghosts(memory('nope'), pros).best(0, 'easy').score).toBe(400);

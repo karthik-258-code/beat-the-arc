@@ -7,7 +7,6 @@ import type { PlaceId } from '../theme/places';
 export { MAX_PLAYERS };
 export const PARTY_PATH = '/party';
 export const EMOJIS = ['😂', '😎', '👍', '🎉', '🔥', '😱', '😭', '😡'];
-export const NAME_LENGTH = 10;
 export const CODE_LENGTH = 4;
 /** Letters that are easy to read out loud. No vowels, so a code never spells a word. */
 export const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
@@ -72,11 +71,6 @@ export type ServerMessage =
   | { t: 'emoji'; id: number; n: number }
   | { t: 'over'; results: PartyResult[] }
   | { t: 'error'; text: string };
-
-/** Letters, digits and spaces of any language. */
-export function cleanName(text: string): string {
-  return [...text.normalize('NFC').replace(/[^\p{L}\p{M}\p{N} ]/gu, '').replace(/ +/g, ' ').trimStart()].slice(0, NAME_LENGTH).join('');
-}
 
 export function cleanCode(text: string): string {
   return [...text.toUpperCase()].filter((c) => CODE_LETTERS.includes(c)).slice(0, CODE_LENGTH).join('');

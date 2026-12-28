@@ -4,8 +4,10 @@ import './menu/menu.css';
 import * as Phaser from 'phaser';
 import { showBoardWindow } from './flow/boards';
 import { Flow } from './flow/Flow';
+import { NameDialog } from './flow/NameDialog';
 import proRuns from './levels/proRuns.json';
 import { Menu } from './menu/Menu';
+import { OnlineScores } from './online/OnlineScores';
 import { PlayScene } from './scenes/PlayScene';
 import { Ghosts } from './sim/ghosts';
 import { Leaderboard, type StoreLike } from './sim/leaderboard';
@@ -39,13 +41,26 @@ function startGame(): void {
 
   sound.listen();
   const progress = new Progress(storage, LEVELS.length);
-  const menu = new Menu(board, new Owned(storage), progress, (choice) => flow.start(choice), (choice) => flow.party.open(choice));
-  const flow = new Flow(game, menu, board, ghosts, progress);
+  const online = new OnlineScores(storage);
+  const who = new NameDialog(storage, online, (name) => menu.setName(name));
+  const menu = new Menu(
+    board, online, new Owned(storage), progress,
+    (choice) => flow.start(choice), (choice) => flow.party.open(choice), () => who.open(),
+  );
+  const flow = new Flow(game, menu, board, ghosts, progress, online, who);
+  menu.setName(who.name);
+  // Runs from a visit without internet.
+  void online.send();
+  addEventListener('online', () => void online.send());
   // A link from another player leads straight to their room.
   const code = new URLSearchParams(location.search).get('room');
   if (code) {
     history.replaceState(null, '', location.pathname);
-    flow.party.open({ ...menu.chosen, mode: 'together' }, code);
   }
+  const join = () => {
+    if (code) flow.party.open({ ...menu.chosen, mode: 'together' }, code);
+  };
+  if (who.name) join();
+  else who.open(join);
   if (import.meta.env.DEV) Object.assign(window, { game, flow, sound });
 }

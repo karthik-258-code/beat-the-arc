@@ -1,6 +1,7 @@
 import './flow.css';
 import { LEVELS } from '../levels';
 import type { Ghosts } from '../sim/ghosts';
+import type { ScoreLists } from '../online/OnlineScores';
 import type { Leaderboard, Score } from '../sim/leaderboard';
 import { SCORES_KEY } from '../sim/leaderboard';
 import type { Difficulty } from '../sim/preview';
@@ -14,7 +15,7 @@ const time = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.flo
 
 function table(difficulty: Difficulty, scores: Score[], highlight?: Score): string {
   const rows = scores
-    .map((s, i) => `<tr${s === highlight ? ' class="mine"' : ''}><td>${i + 1}</td><th scope="row">${s.initials}</th><td>${s.score}</td><td>${s.jumps}</td><td>${time(s.seconds)}</td></tr>`)
+    .map((s, i) => `<tr${s === highlight ? ' class="mine"' : ''}><td>${i + 1}</td><th scope="row">${s.name}</th><td>${s.score}</td><td>${s.jumps}</td><td>${time(s.seconds)}</td></tr>`)
     .join('');
   return `<section class="one-board"><h3>${NAMES[difficulty]}</h3>${
     rows
@@ -23,10 +24,15 @@ function table(difficulty: Difficulty, scores: Score[], highlight?: Score): stri
   }</section>`;
 }
 
-/** Initials are checked when saved and when loaded, so they are safe to place in the page. */
-export function boardsHtml(board: Leaderboard, level: number, only?: Difficulty, highlight?: Score): string {
+/** The scores kept on this device. */
+export function localLists(board: Leaderboard, level: number): ScoreLists {
+  return { easy: board.top(level, 'easy'), medium: board.top(level, 'medium'), hard: board.top(level, 'hard') };
+}
+
+/** Names are cleaned when saved and when loaded, so they are safe to place in the page. */
+export function boardsHtml(lists: ScoreLists, only?: Difficulty, highlight?: Score): string {
   const shown = only ? [only] : (['easy', 'medium', 'hard'] as const);
-  return `<div class="boards">${shown.map((d) => table(d, board.top(level, d), highlight)).join('')}</div>`;
+  return `<div class="boards">${shown.map((d) => table(d, lists[d], highlight)).join('')}</div>`;
 }
 
 /** A full window of scores for another monitor. It follows the game window as scores arrive. */
@@ -38,7 +44,7 @@ export function showBoardWindow(board: Leaderboard, ghosts: Ghosts): void {
   let level = 0;
   let turn = 0;
   const draw = () => {
-    page.innerHTML = `<h1>Level ${level + 1} leaderboard</h1>${boardsHtml(board, level)}`;
+    page.innerHTML = `<h1>Level ${level + 1} leaderboard</h1>${boardsHtml(localLists(board, level))}`;
     clearTimeout(turn);
     turn = window.setTimeout(() => {
       level = (level + 1) % LEVELS.length;
@@ -48,10 +54,10 @@ export function showBoardWindow(board: Leaderboard, ghosts: Ghosts): void {
   draw();
   addEventListener('storage', (event) => {
     if (event.key !== null && event.key !== SCORES_KEY) return;
-    const before = LEVELS.map((_, i) => boardsHtml(board, i));
+    const before = LEVELS.map((_, i) => boardsHtml(localLists(board, i)));
     board.reload();
     // Show the level that just got a new score.
-    const changed = before.findIndex((html, i) => html !== boardsHtml(board, i));
+    const changed = before.findIndex((html, i) => html !== boardsHtml(localLists(board, i)));
     if (changed >= 0) level = changed;
     draw();
   });

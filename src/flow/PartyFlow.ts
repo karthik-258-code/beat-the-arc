@@ -2,7 +2,7 @@ import type * as Phaser from 'phaser';
 import { LEVELS } from '../levels';
 import type { GameChoice } from '../menu/Menu';
 import {
-  cleanCode, cleanName, CODE_LENGTH, MAX_PLAYERS, NAME_LENGTH,
+  cleanCode, CODE_LENGTH, MAX_PLAYERS,
   type Look, type Member, type RoomInfo, type ServerMessage,
 } from '../party/protocol';
 import { PartyLink } from '../party/PartyLink';
@@ -17,7 +17,6 @@ import { MODES, modeById } from '../theme/modes';
 import { starPic } from '../theme/pictures';
 import { placeById } from '../theme/places';
 
-const NAME_KEY = 'ball-game.name.v1';
 /** Time to see the last star or the clock run out. */
 const RESULT_PAUSE_MS = 1300;
 const places = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
@@ -37,7 +36,7 @@ export class PartyFlow {
   private inLevel = false;
   private pause = 0;
 
-  constructor(private readonly game: Phaser.Game, private readonly events: { onLevel: () => void; onLeave: () => void }) {
+  constructor(private readonly game: Phaser.Game, private readonly events: { name: () => string; onLevel: () => void; onLeave: () => void }) {
     this.dialog.className = 'flow-panel party';
     this.dialog.setAttribute('aria-label', 'Play with others');
     document.body.append(this.dialog);
@@ -87,7 +86,6 @@ export class PartyFlow {
     const mode = this.choice.mode === 'story' ? 'together' : this.choice.mode;
     this.dialog.innerHTML = `<h2>${modeById(mode).pic}${modeById(mode).name}</h2>
       <p class="problem" role="alert">${safe(problem)}</p>
-      <label class="field">Your name <input name="name" maxlength="${NAME_LENGTH}" autocomplete="off" spellcheck="false"></label>
       <div class="ways">
         <button type="button" class="go" data-do="create">Make a room</button>
         <form><label class="field">Or join with a code
@@ -95,12 +93,8 @@ export class PartyFlow {
           <button type="submit" class="go" disabled>Join</button></form>
       </div>
       <div class="panel-actions"><button type="button" class="quiet" data-do="leave">Back</button></div>`;
-    const name = this.dialog.querySelector<HTMLInputElement>('[name=name]')!;
     const codeInput = this.dialog.querySelector<HTMLInputElement>('[name=code]')!;
     const form = this.dialog.querySelector('form')!;
-    name.value = read(NAME_KEY);
-    // Not while a phone keyboard is still building a letter, as in many Indian and Asian scripts.
-    name.addEventListener('change', () => (name.value = cleanName(name.value)));
     codeInput.value = code;
     const check = () => {
       codeInput.value = cleanCode(codeInput.value);
@@ -113,14 +107,12 @@ export class PartyFlow {
       if (codeInput.value.length === CODE_LENGTH) this.connect(codeInput.value);
     });
     this.show();
-    (name.value && code ? form.querySelector('button')! : name).focus();
+    (code ? form.querySelector('button')! : this.dialog.querySelector<HTMLElement>('[data-do=create]')!).focus();
   }
 
   private connect(code: string | null): void {
     const { choice } = this;
-    const name = cleanName(this.dialog.querySelector<HTMLInputElement>('[name=name]')!.value).trim();
-    write(NAME_KEY, name);
-    const look: Look = { name, ball: choice.ball, power: choice.power };
+    const look: Look = { name: this.events.name(), ball: choice.ball, power: choice.power };
     for (const button of this.dialog.querySelectorAll('button')) if (button.dataset.do !== 'leave') button.disabled = true;
     this.link?.close();
     this.link = new PartyLink(
@@ -237,21 +229,5 @@ export class PartyFlow {
 
   private show(): void {
     if (!this.dialog.open) this.dialog.showModal();
-  }
-}
-
-function read(key: string): string {
-  try {
-    return cleanName(localStorage.getItem(key) ?? '');
-  } catch {
-    return '';
-  }
-}
-
-function write(key: string, value: string): void {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // The name still works for this visit.
   }
 }

@@ -1,11 +1,12 @@
 import { expect, test } from 'vitest';
-import { cleanInitials, Leaderboard, type StoreLike } from '../src/sim/leaderboard';
+import { cleanName } from '../src/sim/names';
+import { Leaderboard, type StoreLike } from '../src/sim/leaderboard';
 
 const memory = (): StoreLike & { data: Map<string, string> } => {
   const data = new Map<string, string>();
   return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v), removeItem: (k) => void data.delete(k) };
 };
-const entry = (initials: string, score: number, jumps = 5, seconds = 60) => ({ initials, score, jumps, seconds });
+const entry = (name: string, score: number, jumps = 5, seconds = 60) => ({ name, score, jumps, seconds });
 
 test('best score first, then fewer jumps, then faster time', () => {
   const b = new Leaderboard(memory());
@@ -13,7 +14,7 @@ test('best score first, then fewer jumps, then faster time', () => {
   b.add(0, 'easy', entry('BBB', 900));
   b.add(0, 'easy', entry('CCC', 500, 4, 80));
   b.add(0, 'easy', entry('DDD', 500, 4, 70));
-  expect(b.top(0, 'easy').map((e) => e.initials)).toEqual(['BBB', 'DDD', 'CCC', 'AAA']);
+  expect(b.top(0, 'easy').map((e) => e.name)).toEqual(['BBB', 'DDD', 'CCC', 'AAA']);
 });
 
 test('each level and difficulty has its own board, kept after a reload', () => {
@@ -58,7 +59,18 @@ test('damaged or blocked storage does not break the game', () => {
   expect(b.top(0, 'easy')).toHaveLength(1);
 });
 
-test('initials are three plain letters or digits', () => {
-  expect(cleanInitials('a b<c>d')).toBe('ABC');
-  expect(cleanInitials('é1')).toBe('1');
+test('level 10 is kept after a reload', () => {
+  const store = memory();
+  new Leaderboard(store).add(9, 'easy', entry('Zoë', 100));
+  expect(new Leaderboard(store).top(9, 'easy')).toHaveLength(1);
+});
+
+test('scores from before usernames keep their initials', () => {
+  const store = memory();
+  store.data.set('ball-game.scores.v2', '{"1-easy":[{"initials":"ABC","score":500,"jumps":5,"seconds":20}]}');
+  expect(new Leaderboard(store).top(0, 'easy')[0].name).toBe('ABC');
+});
+
+test('a name cannot carry code into the page', () => {
+  expect(cleanName('<b>"&\'x')).toBe('bx');
 });

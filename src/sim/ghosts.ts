@@ -1,10 +1,11 @@
 import { STEP, type Vec } from './constants';
-import { better, cleanInitials, type StoreLike } from './leaderboard';
+import { better, type StoreLike } from './leaderboard';
 import { TRACK_STEPS } from './levelRun';
+import { cleanName } from './names';
 import type { Difficulty } from './preview';
 
 export type RunRecord = { score: number; jumps: number; seconds: number; track: number[] };
-/** `name` is the initials, empty until they are entered, or "Pro" for the computer's run. */
+/** `name` is the player's, or "Pro" for the computer's run. */
 export type Ghost = RunRecord & { name: string };
 
 export const GHOSTS_KEY = 'ball-game.ghosts.v1';
@@ -38,16 +39,10 @@ export class Ghosts {
   }
 
   /** Keeps this run if it beats the best one. */
-  offer(level: number, difficulty: Difficulty, run: RunRecord): boolean {
+  offer(level: number, difficulty: Difficulty, run: Ghost): boolean {
     if (better(run, this.best(level, difficulty)) >= 0) return false;
-    this.save(level, difficulty, { ...run, name: '' });
+    this.save(level, difficulty, run);
     return true;
-  }
-
-  /** Puts initials on the best run. */
-  sign(level: number, difficulty: Difficulty, initials: string): void {
-    const best = this.best(level, difficulty);
-    if (best.name === '') this.save(level, difficulty, { ...best, name: cleanInitials(initials) });
   }
 
   clear(): void {
@@ -83,7 +78,7 @@ function isGhost(value: unknown): value is Ghost {
   const g = value as Ghost | null;
   return (
     typeof g === 'object' && g !== null &&
-    typeof g.name === 'string' && cleanInitials(g.name) === g.name &&
+    typeof g.name === 'string' && cleanName(g.name) === g.name &&
     [g.score, g.jumps, g.seconds].every((n) => Number.isFinite(n)) &&
     Array.isArray(g.track) && g.track.length >= 2 && g.track.length % 2 === 0 && g.track.every((n) => Number.isFinite(n))
   );

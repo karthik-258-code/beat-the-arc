@@ -1,8 +1,9 @@
 import { LEVELS } from '../levels';
 import {
-  cleanName, EMOJIS, FLAG, MAX_PLAYERS, POWER_IDS,
+  EMOJIS, FLAG, MAX_PLAYERS, POWER_IDS,
   type BallState, type ClientMessage, type Look, type Member, type RoomInfo, type ServerMessage, type Setup,
 } from '../party/protocol';
+import { cleanName } from '../sim/names';
 import { STEP } from '../sim/constants';
 import { PartyRun } from '../sim/party';
 import type { PowerupId } from '../sim/powerups';

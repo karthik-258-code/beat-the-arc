@@ -140,18 +140,29 @@ The owner decided that a player plays one level at a time.
 1. Title screen. After 45 seconds with nobody touching it, the game plays itself to attract people. Any key or touch returns to the title screen. These runs are not scored.
 2. Choose a level on the map, then Easy, Medium or Hard. Finishing it wins that star, and the first star opens the next level.
 3. Play the level, at most 60 seconds.
-4. At the star, it jumps up, spins and flies into the ball. The score screen follows: coins, jumps, score and rank. Enter three initials.
+4. At the star, it jumps up, spins and flies into the ball. The score screen follows: coins, jumps, score, and the place on this device and online. The score saves by itself.
 5. Choose Next level, Play again or Map. Nothing starts by itself.
 
 Coins from finished levels go into a wallet. Coins spent on upgrades come off the next winning score. After 45 seconds without a touch, the game returns to the title, and the wallet, upgrades, and bought balls and stages reset for the next player.
 
 Levels are fixed and hand-made, so every player gets the same challenge. There are ten: 1 teaches the jump, 2 adds buildings, 3 has tall peaks, 4 is a staircase, 5 rolls over hills, 6 crosses four gaps, 7 is a town to knock down, 8 goes into a pit and out again, 9 is all downhill, and 10 climbs to the summit with a bit of everything.
 
+### Usernames and leaderboards
+
+- The game asks for a username once on each device, before the start page can be used. The button under the coins changes it. The name goes on both leaderboards and in rooms.
+- After 45 seconds without a touch the name is asked again, with the last one filled in, so the next person at a booth can type their own.
+- **This device:** the ten best runs for each level and difficulty, kept in the browser. It works without internet and is what the second screen shows.
+- **Everyone:** the ten best players for each level and difficulty, kept in a Supabase database. Each player appears once, with their best run.
+- Runs finished without internet wait on the device and go online later.
+- There are no passwords. A name belongs to the device that took it first, which keeps a random secret. Clearing the browser's data loses the name.
+- The database tables are closed. The game can only call three functions, in `supabase/migrations`, which refuse scores no level allows. A person who studies the game could still send a made-up score within those limits.
+- Scores from rooms are not saved.
+
 ### Beat the pro
 
 - A pale ball, the ghost, replays the run to beat beside the player. Its name and score float above it.
 - Each level and difficulty has its own. The first is the computer's run, called Pro, with 550 to 1125 points depending on the level. It uses no powers or upgrades. `tools/make_pro_runs.mjs` records these runs again after a level or the physics changes.
-- A better run takes its place, by the same rules as the leaderboard, and carries that player's initials. The next player races it.
+- A better run takes its place, by the same rules as the leaderboard, and carries that player's name. The next player races it.
 - The result screen says how many points the player is ahead or behind.
 - Staff clearing the boards also brings the computer's runs back.
 
@@ -258,7 +269,7 @@ The owner chose Phaser. Physics runs in Planck, which is separate from Phaser's 
 4. Level 1: buildings, coins, star and score. Done.
 5. The five powerups. Done, and they stack.
 6. Upgrades and the other levels. Done; prices and strengths still to be tuned by playing.
-7. Session flow, leaderboard and second screen. Done.
+7. Session flow, leaderboards on the device and online, and second screen. Done.
 8. Art, sound and idle play. Done; the owner still has to listen and judge the sound.
 9. Playing with others. Built and tried with test players on one computer; real phones still to be tried.
 10. Long-run test, hosting, video and write-ups.

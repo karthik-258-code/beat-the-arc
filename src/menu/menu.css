@@ -37,6 +37,10 @@
 .menu-top button:hover .pic { transform: translateY(-3px); }
 .wallet { display: flex; align-items: center; gap: 8px; font-size: 38px; line-height: 1; }
 .wallet .pic { width: 44px; }
+/* Who is playing. */
+.me { display: grid; justify-items: start; gap: 8px; }
+.menu .name-button { min-width: 0; max-width: 170px; padding: 4px 12px; border: 3px solid var(--line); border-radius: 6px; background: linear-gradient(#56606a, #2d3339); font-size: 20px; overflow-wrap: anywhere; }
+.menu .name-button[hidden] { display: none; }
 .wallet b { paint-order: stroke; -webkit-text-stroke: 7px var(--line); }
 
 /* The power to start with. It stays in view, because it can change before every run. */

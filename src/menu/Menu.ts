@@ -1,6 +1,7 @@
 import { controls, keyLabel, type Action } from '../controls/Controls';
-import { boardsHtml } from '../flow/boards';
+import { boardsHtml, localLists } from '../flow/boards';
 import { LEVELS } from '../levels';
+import type { OnlineScores } from '../online/OnlineScores';
 import type { Leaderboard } from '../sim/leaderboard';
 import type { Difficulty } from '../sim/preview';
 import type { Owned } from '../sim/owned';
@@ -83,18 +84,21 @@ export class Menu {
     mode: 'story', ball: 'red', place: 'grass', difficulty: 'easy', tutorial: false, level: 0, power: 'powerball', side: 'left',
   };
   private player: Player | null = null;
+  /** What the leaderboard window shows. */
+  private readonly scores = { level: 0, online: true };
   /** Waiting for a new key for this action. */
   private listening: Action | null = null;
 
   constructor(
-    private readonly board: Leaderboard, private readonly owned: Owned, private readonly progress: Progress,
+    private readonly board: Leaderboard, private readonly online: OnlineScores, private readonly owned: Owned, private readonly progress: Progress,
     private readonly onPlay: (choice: GameChoice) => void, private readonly onParty: (choice: GameChoice) => void,
+    private readonly onName: () => void,
   ) {
     this.root.className = 'menu';
     this.root.innerHTML = `
       <canvas class="menu-scene" aria-hidden="true"></canvas>
       <header class="menu-top">
-        <span class="wallet" role="img">${coin()}<b>0</b></span>
+        <section class="me"><span class="wallet" role="img">${coin()}<b>0</b></span><button type="button" class="name-button"></button></section>
         <section class="powers" role="group" aria-label="Power to start with">
           ${POWER_ORDER.map((id) => `<button type="button" data-power="${id}" style="--power:${POWERUPS[id].color}" aria-label="${POWERUPS[id].name}">${powerPic[id]()}</button>`).join('')}
           <p aria-live="polite"></p>
@@ -136,10 +140,12 @@ export class Menu {
       <dialog class="levels board-dialog" aria-labelledby="board-title">
         <form method="dialog">
           <h2 id="board-title">Leaderboard</h2>
+          <div class="side-choice" role="group" aria-label="Scores from">
+            <button type="button" data-from="online">Everyone</button><button type="button" data-from="device">This device</button></div>
           <div class="board-levels" role="group" aria-label="Level"><span aria-hidden="true">Level</span>
             ${LEVELS.map((_, i) => `<button type="button" class="back" data-board="${i}" aria-label="Level ${i + 1}">${i + 1}</button>`).join('')}
           </div>
-          <div class="board-body"></div>
+          <div class="board-body" aria-live="polite"></div>
           <div class="level-actions">
             <button type="submit" class="back">Back</button>
             <button type="button" class="back second-screen">Open on second screen</button>
@@ -185,13 +191,18 @@ export class Menu {
     find('.tutorial-button').addEventListener('click', () => this.play(true));
     find('.board-button').addEventListener('click', () => {
       this.board.reload();
-      this.showBoard(this.choice.level);
+      this.scores.level = this.choice.level;
+      void this.showBoard();
       find<HTMLDialogElement>('.board-dialog').showModal();
     });
-    find('.board-levels').addEventListener('click', (event) => {
-      const button = (event.target as HTMLElement).closest<HTMLElement>('[data-board]');
-      if (button) this.showBoard(Number(button.dataset.board));
+    find('.board-dialog').addEventListener('click', (event) => {
+      const { board: level, from } = (event.target as HTMLElement).closest<HTMLElement>('button')?.dataset ?? {};
+      if (!level && !from) return;
+      if (level) this.scores.level = Number(level);
+      if (from) this.scores.online = from === 'online';
+      void this.showBoard();
     });
+    find('.name-button').addEventListener('click', () => this.onName());
     find('.second-screen').addEventListener('click', () => window.open('?board', 'ball-board', 'popup,width=1280,height=720'));
     this.map = new StoryMap(LEVELS.length, progress, () => {
       const ball = document.createElement('span');
@@ -270,6 +281,13 @@ export class Menu {
     this.showWallet();
   }
 
+  setName(name: string): void {
+    const button = this.root.querySelector<HTMLElement>('.name-button')!;
+    button.textContent = name;
+    button.setAttribute('aria-label', `Playing as ${name}. Change name`);
+    button.hidden = !name;
+  }
+
   /** Someone new: nothing earned, bought or chosen from what the last player bought. */
   newPlayer(player: Player): void {
     this.owned.clear();
@@ -301,11 +319,22 @@ export class Menu {
     this.root.querySelector('.powers p')!.innerHTML = `<b>${POWERUPS[power].name}</b> ${POWERUPS[power].effect}`;
   }
 
-  private showBoard(level: number): void {
-    this.root.querySelector('.board-body')!.innerHTML = boardsHtml(this.board, level);
-    for (const button of this.root.querySelectorAll<HTMLElement>('[data-board]')) {
-      button.setAttribute('aria-pressed', String(Number(button.dataset.board) === level));
+  private async showBoard(): Promise<void> {
+    const { level, online } = this.scores;
+    for (const button of this.root.querySelectorAll<HTMLElement>('[data-board], [data-from]')) {
+      const { board, from } = button.dataset;
+      button.setAttribute('aria-pressed', String(from ? (from === 'online') === online : Number(board) === level));
     }
+    const body = this.root.querySelector('.board-body')!;
+    if (!online) {
+      body.innerHTML = boardsHtml(localLists(this.board, level));
+      return;
+    }
+    body.innerHTML = '<p>Getting the scores.</p>';
+    const lists = await this.online.top(level);
+    // Something else may have been chosen while waiting.
+    if (level !== this.scores.level || !this.scores.online) return;
+    body.innerHTML = lists ? boardsHtml(lists) : `<p>No internet. These are the scores on this device.</p>${boardsHtml(localLists(this.board, level))}`;
   }
 
   /** Coins, and what they can buy. */

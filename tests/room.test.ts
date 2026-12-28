@@ -2,7 +2,8 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, expect, test } from 'vitest';
 import { WebSocket } from 'ws';
-import { cleanCode, cleanName, CODE_LETTERS, MAX_PLAYERS, POWER_IDS, type ClientMessage, type ServerMessage, type Snapshot } from '../src/party/protocol';
+import { cleanName } from '../src/sim/names';
+import { cleanCode, CODE_LETTERS, MAX_PLAYERS, POWER_IDS, type ClientMessage, type ServerMessage, type Snapshot } from '../src/party/protocol';
 import { addParty } from '../src/server/party';
 import { Room } from '../src/server/Room';
 

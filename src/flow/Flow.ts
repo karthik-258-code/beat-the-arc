@@ -4,7 +4,7 @@ import { LEVELS } from '../levels';
 import type { GameChoice, Menu } from '../menu/Menu';
 import { starsHtml } from '../menu/StoryMap';
 import type { SceneSetup } from '../scenes/PlayScene';
-import { cleanInitials, type Leaderboard, type Score } from '../sim/leaderboard';
+import type { Leaderboard, Score } from '../sim/leaderboard';
 import { PRO, type Ghost, type Ghosts } from '../sim/ghosts';
 import { COIN_VALUE, JUMP_COST, type LevelRun } from '../sim/levelRun';
 import { Player } from '../sim/player';
@@ -14,7 +14,9 @@ import { NO_UPGRADES } from '../sim/upgrades';
 import { sound } from '../sound/Sound';
 import { starPic } from '../theme/pictures';
 import { PLACES } from '../theme/places';
-import { boardsHtml } from './boards';
+import type { OnlineScores } from '../online/OnlineScores';
+import { boardsHtml, localLists } from './boards';
+import type { NameDialog } from './NameDialog';
 import { PartyFlow } from './PartyFlow';
 
 /** After this long with nobody touching the game, it gets ready for the next player and plays itself. */
@@ -23,7 +25,10 @@ const IDLE_MS = 45_000;
 const DEMO_PAUSE_MS = 1500;
 const DEMO_BALLS = ['red', 'gold', 'magma', 'planet', 'disco', 'basket', 'marble'] as const;
 
-const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
+function ordinal(n: number): string {
+  const teen = n % 100 > 10 && n % 100 < 14;
+  return n + ((!teen && ['', 'st', 'nd', 'rd'][n % 10]) || 'th');
+}
 
 const rivalName = ({ name }: Ghost) => (name === PRO ? 'the pro' : name || 'the best run');
 
@@ -49,9 +54,10 @@ export class Flow {
   constructor(
     private readonly game: Phaser.Game, private readonly menu: Menu,
     private readonly board: Leaderboard, private readonly ghosts: Ghosts, private readonly progress: Progress,
+    private readonly online: OnlineScores, private readonly who: NameDialog,
   ) {
     menu.setPlayer(this.player);
-    this.party = new PartyFlow(game, { onLevel: () => menu.hide(), onLeave: () => this.toMenu() });
+    this.party = new PartyFlow(game, { name: () => who.name, onLevel: () => menu.hide(), onLeave: () => this.toMenu() });
     game.events.on('level-done', (run: LevelRun, timings: Timing[]) => (this.demo === null ? this.levelDone(run, timings) : this.nextDemo()));
     game.events.on('menu', (open?: string) => (this.party.active ? this.party.leave() : this.toMenu(open === 'levels')));
     for (const type of ['pointerdown', 'pointermove', 'keydown']) {
@@ -96,12 +102,14 @@ export class Flow {
     this.game.scene.stop('play');
     this.menu.show();
     if (map) this.menu.showMap();
+    if (!this.who.name) this.who.open();
   }
 
   private checkIdle(): void {
     if (this.party.active || this.levelOn || this.demo !== null || document.hidden || performance.now() - this.lastTouch < IDLE_MS) return;
     this.player = new Player();
     this.menu.newPlayer(this.player);
+    this.who.forget();
     this.closePanel();
     this.menu.hide();
     this.demo = 0;
@@ -149,7 +157,7 @@ export class Flow {
     if (won) this.progress.win(choice.level, choice.difficulty);
 
     board.reload();
-    const score: Score = { initials: '', score: points, jumps, seconds: run.level.seconds - run.secondsLeft };
+    const score: Score = { name: this.who.name, score: points, jumps, seconds: run.level.seconds - run.secondsLeft };
     const rank = won ? board.rank(choice.level, choice.difficulty, score) : null;
     const rival = ghosts.best(choice.level, choice.difficulty);
     const newBest = won && ghosts.offer(choice.level, choice.difficulty, { ...score, track: run.track });
@@ -168,8 +176,9 @@ export class Flow {
         <div class="total"><dt>Score</dt><dd>${points}</dd></div>
       </dl>
       ${timingLine}
-      <div class="rank">${rank ? this.initialsForm(rank) : ''}</div>
-      ${this.actions(hasNext)}` : `
+      ${rank ? `<p class="places">You are <b>${ordinal(rank)}</b> on this device. <span aria-live="polite">Checking your place online.</span></p>` : ''}
+      ${this.actions(hasNext)}
+      <div class="rank"></div>` : `
       <h2>Time is up</h2>
       <p>You did not reach the star, so the coins from this level are lost.</p>
       ${timingLine}
@@ -178,7 +187,7 @@ export class Flow {
     panel.querySelector('[data-do=map]')!.addEventListener('click', () => this.toMenu(true));
     panel.querySelector('[data-do=again]')!.addEventListener('click', () => this.start(choice));
     panel.querySelector('[data-do=next]')?.addEventListener('click', () => this.start({ ...choice, level: choice.level + 1 }));
-    if (rank) this.takeInitials(panel, score, newBest);
+    if (won && points > 0) void this.saveScore(panel, score);
   }
 
   private actions(next: boolean): string {
@@ -189,32 +198,24 @@ export class Flow {
     </div>`;
   }
 
-  private initialsForm(rank: number): string {
-    return `<form><label for="initials">You are ${ordinal(rank)} on this board. Enter three initials.</label>
-      <div><input id="initials" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false">
-      <button type="submit" class="go" disabled>Save score</button></div></form>`;
-  }
-
-  private takeInitials(panel: HTMLElement, score: Score, newBest: boolean): void {
-    const { board, choice } = this;
-    const form = panel.querySelector('form')!;
-    const input = form.querySelector('input')!;
-    const save = form.querySelector('button')!;
-    input.addEventListener('input', () => {
-      input.value = cleanInitials(input.value);
-      save.disabled = input.value.length !== 3;
-    });
-    form.addEventListener('submit', (event) => {
-      event.preventDefault();
-      if (input.value.length !== 3) return;
-      const saved = { ...score, initials: input.value };
-      board.add(choice.level, choice.difficulty, saved);
-      if (newBest) this.ghosts.sign(choice.level, choice.difficulty, saved.initials);
-      const mine = board.top(choice.level, choice.difficulty)
-        .find((s) => (Object.keys(saved) as (keyof Score)[]).every((k) => s[k] === saved[k]));
-      panel.querySelector('.rank')!.innerHTML = boardsHtml(board, choice.level, choice.difficulty, mine);
-    });
-    input.focus();
+  /** On this device first, so the score is safe without internet. Then online. */
+  private async saveScore(panel: HTMLElement, score: Score): Promise<void> {
+    const { board, choice: { level, difficulty } } = this;
+    board.add(level, difficulty, score);
+    const show = (lists: ReturnType<typeof localLists>) => {
+      const mine = lists[difficulty].find((s) => (['name', 'score', 'jumps'] as const).every((k) => s[k] === score[k]) && Math.abs(s.seconds - score.seconds) < 0.01);
+      panel.querySelector('.rank')!.innerHTML = boardsHtml(lists, difficulty, mine);
+    };
+    show(localLists(board, level));
+    const answer = await this.online.save(level, difficulty, score);
+    const line = panel.querySelector('.places span');
+    if (line) {
+      line.innerHTML = typeof answer === 'number' ? `Your best run is <b>${ordinal(answer)}</b> online.`
+        : answer === 'taken' ? `Online, ${score.name} is someone else. Change your name on the start page.`
+          : answer === 'offline' ? 'No internet, so it goes online later.' : 'It could not be saved online.';
+    }
+    const lists = typeof answer === 'number' && await this.online.top(level);
+    if (lists) show(lists);
   }
 
   private openPanel(html: string): HTMLElement {
