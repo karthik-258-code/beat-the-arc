@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { LEVELS } from '../src/levels';
 import { DELAY_MS, RemoteRun } from '../src/party/RemoteRun';
-import type { BallState, ClientMessage, Snapshot } from '../src/party/protocol';
+import { POWER_IDS, type BallState, type ClientMessage, type Snapshot } from '../src/party/protocol';
 import { Room } from '../src/server/Room';
 import { SURFACES } from '../src/sim/surface';
 
@@ -90,4 +90,16 @@ test('the dashed path shows where the server will really send the ball', () => {
   go(40);
   const real = run!.latest!;
   expect(Math.hypot(path[40].x - real.x, path[40].y - real.y)).toBeLessThan(0.1);
+});
+
+test('a used power is shown once, with where the ball was before it', () => {
+  const { run, at, clock } = view();
+  run.receive(snap(0, [ball(1, 5)]));
+  clock(33);
+  run.receive(snap(33, [ball(1, 1)], { used: [[1, POWER_IDS.indexOf('rewind')]] }));
+  at(200);
+  const used = run.takeUsed();
+  expect(used).toHaveLength(1);
+  expect([used[0].ball, used[0].id, used[0].from.x, used[0].at.x]).toEqual([1, 'rewind', 5, 1]);
+  expect(run.takeUsed()).toEqual([]);
 });

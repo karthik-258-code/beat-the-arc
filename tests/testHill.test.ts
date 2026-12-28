@@ -19,7 +19,8 @@ const winningAngles = (surface: Surface, fromX: number, toX: number, y: number, 
   return [...wins].sort((a, b) => a - b);
 };
 
-test.each(surfaces)('the tall peak can only be cleared with a steep jump: %s', (_, surface) => {
+// Low gravity makes every jump higher, so the moon is left out here.
+test.each(surfaces.filter(([, { gravity }]) => gravity === 1))('the tall peak can only be cleared with a steep jump: %s', (_, surface) => {
   const angles = winningAngles(surface, 17.5, 23.5, 4, 26);
   expect(angles.length).toBeGreaterThan(0);
   expect(angles[0]).toBeGreaterThanOrEqual(50);

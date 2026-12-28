@@ -5,10 +5,12 @@ import { POWERUPS } from '../theme/icons';
 import { powerImages } from '../theme/pictures';
 import { COIN_RADIUS, STAR_RADIUS } from '../sim/levelRun';
 
+import { reducedMotion } from './PowerFx';
 import type { RunLike } from './runLike';
 
 type Ctx = CanvasRenderingContext2D;
 
+const CONFETTI = [0xffd23f, 0xff5a4a, 0x3f9bff, 0x37e08a, 0xff7ad0, 0xffffff];
 export const STAR_TAKE_SECONDS = 0.75;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Grows as it jumps up, then shrinks into the ball. */
@@ -22,6 +24,7 @@ export class LevelView {
   private readonly star: Phaser.GameObjects.Image;
   private readonly debris: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly sparks: Phaser.GameObjects.Particles.ParticleEmitter;
+  private readonly confetti: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly starSize = STAR_RADIUS * 2.3 * PPM;
   /** Seconds since the ball reached the star. */
   private takenFor = 0;
@@ -55,6 +58,14 @@ export class LevelView {
       speed: { min: 80, max: 420 }, gravityY: 260, lifespan: { min: 500, max: 1000 },
       rotate: { start: 0, end: 360 }, scale: { start: 1.1, end: 0 }, emitting: false,
     });
+    paint(scene, 'paper', 12, (c) => {
+      c.fillStyle = '#ffffff';
+      c.fillRect(-5, -3, 10, 6);
+    });
+    this.confetti = scene.add.particles(0, 0, 'paper', {
+      tint: CONFETTI, speed: { min: 180, max: 520 }, angle: { min: 215, max: 325 }, gravityY: 620, lifespan: { min: 900, max: 1500 },
+      rotate: { start: 0, end: 900 }, scale: { start: 1, end: 0.6 }, emitting: false,
+    });
   }
 
   /** Returns how many blocks just broke. */
@@ -71,8 +82,8 @@ export class LevelView {
       if (block) image.setPosition(block.x * PPM, -block.y * PPM).setRotation(-block.angle);
     });
 
-    this.float(this.coins, level.coins, taken, 0.05);
-    this.float(this.powerups, level.powerups, takenPowerups, 0.12);
+    this.float(this.coins, level.coins, taken, 0.05, 5);
+    this.float(this.powerups, level.powerups, takenPowerups, 0.12, 14);
     if (this.run.status === 'won') this.collectStar(deltaMs / 1000);
     else this.star.setRotation(Math.sin(this.time * 1.5) * 0.15);
     return smashed.length;
@@ -94,15 +105,17 @@ export class LevelView {
     if (t < 1) return;
     this.star.setVisible(false);
     this.sparks.explode(40, ball.x * PPM, -ball.y * PPM);
+    this.confetti.explode(reducedMotion() ? 0 : 70, ball.x * PPM, -ball.y * PPM);
   }
 
   /** Bobs the items still in the level, and lifts away the ones just collected. */
-  private float(images: Phaser.GameObjects.Image[], at: Vec[], taken: Set<number>, reach: number): void {
+  private float(images: Phaser.GameObjects.Image[], at: Vec[], taken: Set<number>, reach: number, sparks: number): void {
     images.forEach((image, i) => {
       if (!image.active) return;
       image.y = -(at[i].y + Math.sin(this.time * 3 + i) * reach) * PPM;
       if (!taken.has(i)) return;
       image.setActive(false);
+      this.sparks.explode(sparks, image.x, image.y);
       this.scene.tweens.add({ targets: image, y: image.y - 40, alpha: 0, duration: 350, ease: 'Quad.easeOut' });
     });
   }

@@ -58,6 +58,15 @@ const STAR_SIDE = (() => {
   return [y / Math.hypot(x, y), -x / Math.hypot(x, y)];
 })();
 
+/** Middles of the 12 dark and 20 light patches of a football. */
+const PATCHES = [
+  ...STARS.map(({ at }) => ({ at, dark: true })),
+  ...([[1, 1, 1], [0, 1 / G, G], [1 / G, G, 0], [G, 0, 1 / G]] as V[]).flatMap(([a, b, c]) =>
+    [1, -1].flatMap((i) => [1, -1].flatMap((j) => [1, -1].map((k): V => [a * i, b * j, c * k]))))
+    .filter((v, i, all) => all.findIndex((w) => Math.hypot(v[0] - w[0], v[1] - w[1], v[2] - w[2]) < 0.01) === i)
+    .map((v) => ({ at: norm(v), dark: false })),
+];
+
 const CREAM: V = [244, 242, 236];
 type Paint = { finish: Finish; /** Turn and tip of the pattern toward the viewer. */ pose: [number, number]; grain: number; size: number; skin: (p: V) => V };
 
@@ -72,6 +81,36 @@ const PAINT: Record<BallId, Paint> = {
     const colors: V[] = [[22, 104, 200], CREAM, [240, 186, 30], CREAM, [206, 44, 34], CREAM];
     const edge = Math.min(a % 1, 1 - (a % 1)) * Math.hypot(x, z);
     return blend(blend(colors[Math.floor(a)], [90, 90, 100], smooth(0.02, 0.006, edge) * 0.5), CREAM, smooth(0.94, 0.95, Math.abs(y)));
+  } },
+  melon: { finish: 'gloss', pose: [0.6, 0.35], grain: 0, size: 1, skin: ([x, y, z]) => {
+    // Jagged dark stripes run from end to end.
+    const turn = (Math.atan2(z, x) / Math.PI / 2) * 9 + (fbm(x * 5 + 3, y * 7, z * 5) - 0.5) * 0.9;
+    const off = Math.abs((((turn % 1) + 1) % 1) - 0.5) * 2;
+    const rind = blend([104, 178, 62], [156, 212, 96], fbm(x * 6, y * 6, z * 6 + 2));
+    const striped = blend(rind, [16, 74, 34], smooth(0.62, 0.44, off));
+    return blend(striped, [206, 196, 120], smooth(0.975, 0.99, Math.abs(y)));
+  } },
+  soccer: { finish: 'rubber', pose: [0.25, 0.3], grain: 0.08, size: 40, skin: (p) => {
+    let first = -1, second = -1, dark = false;
+    for (const patch of PATCHES) {
+      // Dark patches are a little smaller than light ones.
+      const near = dot(p, patch.at) - (patch.dark ? 0.012 : 0);
+      if (near > first) [second, first, dark] = [first, near, patch.dark];
+      else second = Math.max(second, near);
+    }
+    return blend(dark ? [30, 33, 38] : [240, 242, 244], [92, 98, 106], smooth(0.022, 0.008, first - second) * (dark ? 0.5 : 0.9));
+  } },
+  eight: { finish: 'gloss', pose: [0.15, 0.2], grain: 0, size: 1, skin: ([x, y, z]) => {
+    const disc = z > 0 ? smooth(0.5, 0.48, Math.hypot(x, y)) : 0;
+    const ring = Math.min(Math.abs(Math.hypot(x, (y - 0.135) * 1.05) - 0.105), Math.abs(Math.hypot(x, (y + 0.125) * 0.98) - 0.135));
+    return blend(blend([26, 28, 32], CREAM, disc), [20, 22, 26], z > 0 ? smooth(0.045, 0.03, ring) : 0);
+  } },
+  planet: { finish: 'gloss', pose: [0.4, 0.35], grain: 0, size: 1, skin: ([x, y, z]) => {
+    const high = fbm(x * 1.9 + 5, y * 1.9 + 1, z * 1.9);
+    const sea = blend([12, 58, 140], [40, 132, 214], smooth(0.3, 0.52, high));
+    const soil = blend([70, 150, 66], [196, 170, 104], smooth(0.56, 0.68, high));
+    const ground = blend(blend(sea, soil, smooth(0.515, 0.53, high)), [244, 250, 255], smooth(0.84, 0.88, Math.abs(y) + (high - 0.5) * 0.3));
+    return blend(ground, [255, 255, 255], smooth(0.56, 0.68, fbm(x * 2.6 + 9, y * 4.4, z * 2.6 + 4)) * 0.85);
   } },
   tennis: { finish: 'fuzz', pose: [0.5, 0.7], grain: 0.5, size: 26, skin: (p) => {
     let d = 9;
@@ -95,6 +134,24 @@ const PAINT: Record<BallId, Paint> = {
     let hole = 0;
     for (const [hx, hy] of [[0.02, 0.42], [0.27, 0.34], [0.1, 0.02]]) if (z > 0) hole = Math.max(hole, smooth(0.105, 0.09, Math.hypot(x - hx, y - hy)));
     return blend(base, [8, 3, 20], hole);
+  } },
+  magma: { finish: 'rubber', pose: [0.5, 0.3], grain: 0.35, size: 20, skin: ([x, y, z]) => {
+    // Cracks glow where two fields of noise cross, hottest in the middle.
+    const gap = Math.min(Math.abs(fbm(x * 2.4 + 2, y * 2.4, z * 2.4) - 0.5), Math.abs(fbm(x * 2.4, y * 2.4 + 8, z * 2.4 + 3) - 0.5));
+    const crust = blend([44, 24, 26], [92, 52, 46], fbm(x * 5, y * 5, z * 5));
+    return blend(blend(crust, [255, 92, 14], smooth(0.062, 0.03, gap)), [255, 232, 130], smooth(0.026, 0.006, gap));
+  } },
+  disco: { finish: 'metal', pose: [0.3, 0.3], grain: 0, size: 1, skin: ([x, y, z]) => {
+    const row = Math.floor((Math.asin(clamp(y * 0.5 + 0.5) * 2 - 1) / Math.PI + 0.5) * 15);
+    const lat = ((row + 0.5) / 15 - 0.5) * Math.PI;
+    const count = Math.max(3, Math.round(30 * Math.cos(lat)));
+    const turn = (Math.atan2(z, x) / Math.PI / 2 + 0.5) * count;
+    const [a, b] = [turn % 1, ((Math.asin(clamp(y * 0.5 + 0.5) * 2 - 1) / Math.PI + 0.5) * 15) % 1];
+    const pick = hash(row, Math.floor(turn) % count, 5);
+    const tiles: V[] = [[214, 220, 236], [236, 120, 200], [120, 200, 240], [250, 214, 120], [170, 130, 235]];
+    const tile = blend([200, 206, 222], tiles[Math.floor(pick * 5)], 0.75);
+    const lit: V = [tile[0] * (0.62 + hash(row, Math.floor(turn), 9) * 0.5), tile[1] * (0.62 + hash(row, Math.floor(turn), 9) * 0.5), tile[2] * (0.62 + hash(row, Math.floor(turn), 9) * 0.5)];
+    return blend(lit, [40, 34, 58], smooth(0.1, 0.03, Math.min(a, 1 - a, b, 1 - b)));
   } },
   gold: { finish: 'metal', pose: [0.2, 0.36], grain: 0.05, size: 60, skin: (p) => {
     let color = blend([255, 184, 30], [255, 214, 80], fbm(p[0] * 2, p[1] * 2, p[2] * 2));

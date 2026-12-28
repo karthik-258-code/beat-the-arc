@@ -105,6 +105,23 @@ def bounce(place):
         put(x, 0, band(noise(0.03), 500, 4500) * env(int(0.03 * SR), 0.0006, 0.006), 0.7)
         for _ in range(rng.integers(5, 10)):  # loose grit
             put(x, rng.exponential(0.06) + 0.012, modes(0.02, [rng.uniform(2200, 6000)], [1], [0.0025]), rng.uniform(0.03, 0.12))
+    elif place == "sand":
+        put(x, 0, thump(84 * v, decay=0.05), 0.9)
+        put(x, 0, band(noise(0.09), 300, 2600) * env(int(0.09 * SR), 0.002, 0.022), 0.6)
+        for _ in range(34):  # dry grains landing again
+            n = int(rng.uniform(0.002, 0.006) * SR)
+            put(x, 0.01 + rng.exponential(0.05), band(noise(0.02)[:n + 64], 2500, 8000)[:n] * np.hanning(n), rng.uniform(0.03, 0.14))
+    elif place == "clouds":
+        put(x, 0, thump(104 * v, 0.4, 0.5, 0.09), 1.0)
+        put(x, 0, air(0.22, 400, 900 * v, 350, 0.15), 0.35)
+    elif place == "lava":
+        put(x, 0, thump(76 * v, decay=0.07), 1.0)
+        put(x, 0, modes(0.2, [255 * v, 520 * v, 910 * v], [0.4, 0.25, 0.12], [0.03, 0.02, 0.012]))
+        for _ in range(rng.integers(5, 10)):  # hot stone cracking
+            put(x, rng.exponential(0.07) + 0.01, band(noise(0.006), 1500, 7000) * env(int(0.006 * SR), 0.0003, 0.0012), rng.uniform(0.1, 0.35))
+    elif place == "moon":  # heard through the ground, not the air
+        put(x, 0, thump(70 * v, 0.42, 0.45, 0.1), 1.0)
+        x = band(x, hi=650)
     else:
         put(x, 0, thump(128 * v, decay=0.04), 0.9)
         put(x, 0, modes(0.35, [905 * v, 1610 * v, 2540 * v, 3890 * v], [0.2, 0.14, 0.09, 0.05], [0.05, 0.035, 0.025, 0.015]))
@@ -337,6 +354,37 @@ def ice_song():
                           [(0, 1, .5), (1, -1, .35), (2, 1, .45), (3, -1, .35)], 0.0, 0)
 
 
+def sand_song():
+    a = ["0:72:.5 1:76:.5 1.5:79:1 3:77:1", "0:76:1 1.5:74:.5 2:72:2", "0:74:.5 1:77:.5 1.5:81:1 3:79:1", "0:79:3"]
+    b = ["0:81:1 1:79:.5 1.5:77:.5 2:76:2", "0:77:1 1:76:.5 1.5:74:.5 2:72:2", "0:74:1 1:76:1 2:77:1 3:74:1", "0:71:1 1:74:1 2:72:1.5"]
+    return song("sand", 112, "C Am F G C Am F G F C Dm G F C G C".split(),
+                phrase(a, 0) + phrase(a, 4) + phrase(b, 8) + phrase(b, 12), "uke",
+                [(0, 1, .75), (1.5, -1, .5), (2, 1, .4), (2.5, -1, .5), (3.5, -1, .55)], 0.05, 2)
+
+
+def clouds_song():
+    a = ["0:79:1.5 1.5:83:.5 2:86:2", "0:84:1 1:83:1 2:79:2", "0:81:1.5 1.5:78:.5 2:74:2", "0:76:1 1:78:1 2:79:2"]
+    b = ["0:83:2 2:81:1 3:79:1", "0:78:1 1:81:1 2:86:2", "0:84:1 1:79:1 2:76:2", "0:78:1.5 1.5:81:.5 2:79:2"]
+    return song("clouds", 84, "G C D Em G C D G Em D C G".split(),
+                phrase(a, 0) + phrase(b, 4) + phrase(a, 8), "kalimba",
+                [(0, 1, .45), (1, 1, .3), (2, -1, .4), (3, 1, .3)], 0.0, 0)
+
+
+def lava_song():
+    a = ["0:69:.5 0.5:69:.5 1.5:72:.5 2:71:1 3:69:1", "0:67:1 1:69:1 2:64:2", "0:65:.5 0.5:69:.5 1.5:72:.5 2:74:2", "0:71:1 1:68:1 2:64:1.5"]
+    b = ["0:76:1 1:74:.5 1.5:72:.5 2:71:1 3:72:1", "0:74:1.5 1.5:72:.5 2:69:2", "0:72:1 1:71:1 2:69:1 3:65:1", "0:68:1 1:71:1 2:76:2"]
+    return song("lava", 118, "Am G F E Am G F E Am Dm F E Am Dm F E".split(),
+                phrase(a, 0) + phrase(a, 4) + phrase(b, 8) + phrase(b, 12), "guitar",
+                [(0, 1, .8), (0.5, 1, .45), (1.5, -1, .55), (2, 1, .7), (3, 1, .6), (3.5, -1, .5)], 0.0, 2, -12)
+
+
+def moon_song():
+    a = ["0:83:2 2:78:2", "0:80:3", "0:76:1.5 1.5:80:.5 2:83:2", "0:81:1 1:80:1 2:78:2"]
+    b = ["0:88:2 2:87:1 3:83:1", "0:85:2 2:80:2", "0:81:1.5 1.5:83:.5 2:76:2", "0:78:3"]
+    return song("moon", 72, "E C#m A B E C#m A B".split(),
+                phrase(a, 0) + phrase(b, 4), "kalimba", [(0, 1, .4), (2, -1, .3)], 0.0, 0)
+
+
 def jingles():
     x = np.zeros(int(2.6 * SR))
     for i, note in enumerate([67, 71, 74, 79]):
@@ -351,10 +399,14 @@ def jingles():
     save("lose", room(x, 0.6, 0.2))
 
 
-def effects():
-    for place in ("grass", "canyon", "ice"):
+def bounces(*places):
+    for place in places:
         for i in range(5):
             save(f"bounce-{place}-{i + 1}", bounce(place))
+
+
+def effects():
+    bounces("grass", "canyon", "ice")
     for i in range(4):
         save(f"knock-{i + 1}", knock())
         save(f"jump-{i + 1}", jump(), 0.7)
@@ -400,7 +452,9 @@ def effects():
         save(f"bird-{i + 1}", room(x, 0.9, 0.6), 0.4)
 
 
-PARTS = {"effects": effects, "jingles": jingles, "grass": grass_song, "canyon": canyon_song, "ice": ice_song}
+PARTS = {"effects": effects, "jingles": jingles, "grass": grass_song, "canyon": canyon_song, "ice": ice_song,
+         "sand": sand_song, "clouds": clouds_song, "lava": lava_song, "moon": moon_song,
+         "more-bounces": lambda: bounces("sand", "clouds", "lava", "moon")}
 
 if __name__ == "__main__":
     # Name some parts to make only those. Each part has its own seed, so the order does not matter.

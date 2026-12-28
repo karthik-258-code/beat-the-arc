@@ -61,6 +61,8 @@ export type Snapshot = {
   smashed?: [number, number][];
   /** Ball id and speed of each hard landing. */
   hits?: [number, number][];
+  /** Ball id and place in POWER_IDS of each power that just worked. */
+  used?: [number, number][];
 };
 
 export type ServerMessage =

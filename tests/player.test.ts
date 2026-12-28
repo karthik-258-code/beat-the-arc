@@ -9,7 +9,7 @@ import { BallWorld } from '../src/sim/world';
 const flat = { ground: [{ x: -200, y: 0 }, { x: 200, y: 0 }], spawn: { x: 0, y: BALL_RADIUS }, killY: -10 };
 
 test('every level lasts one minute', () => {
-  expect(LEVELS.map((l) => l.seconds)).toEqual([60, 60, 60]);
+  expect(new Set(LEVELS.map((l) => l.seconds))).toEqual(new Set([60]));
 });
 
 test('each win is scored alone, and its coins go into the wallet', () => {

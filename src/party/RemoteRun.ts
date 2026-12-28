@@ -16,6 +16,8 @@ const JUMP_CUT = 2.5;
 const STATUS: RunStatus[] = ['playing', 'won', 'lost'];
 
 type Kept = Snapshot & { blocks: [number, number, number][] };
+/** A power that just worked, with where the ball was before and after. */
+export type UsedPower = { ball: number; id: PowerupId; from: Vec; at: Vec };
 export type SeenBall = { id: number; x: number; y: number; r: number; vx: number; vy: number; gone: boolean; state: BallState };
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -34,6 +36,7 @@ export class RemoteRun implements RunLike {
   private newer: Kept | null = null;
   private smashed: Required<Block>[] = [];
   private impact = 0;
+  private used: UsedPower[] = [];
 
   constructor(
     readonly level: GoalLevel, readonly me: number, surface: Surface,
@@ -128,6 +131,13 @@ export class RemoteRun implements RunLike {
     return taken;
   }
 
+  /** Powers anyone used since the last call, for drawing their effects. */
+  takeUsed(): UsedPower[] {
+    const taken = this.used;
+    this.used = [];
+    return taken;
+  }
+
   takeImpact(): number {
     const { impact } = this;
     this.impact = 0;
@@ -136,6 +146,11 @@ export class RemoteRun implements RunLike {
 
   /** The screen has reached this snapshot: its news happens now. */
   private show(snap: Kept): void {
+    for (const [ball, power] of snap.used ?? []) {
+      const at = snap.balls.find((b) => b.id === ball);
+      const from = this.older?.balls.find((b) => b.id === ball) ?? at;
+      if (at && from && POWER_IDS[power]) this.used.push({ ball, id: POWER_IDS[power], from: { x: from.x, y: from.y }, at: { x: at.x, y: at.y } });
+    }
     this.older = snap;
     snap.coins.forEach((i) => this.taken.add(i));
     snap.powerups.forEach((i) => this.takenPowerups.add(i));

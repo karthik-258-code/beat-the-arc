@@ -12,10 +12,16 @@ export type Surface = {
   holdSlopeDeg: number;
   /** Push on a flying ball, in m/s each second. Positive blows right. */
   wind: number;
+  /** Pull toward the ground, where 1 is normal. */
+  gravity: number;
 };
 
 export const SURFACES: Record<PlaceId, Surface> = {
-  grass: { bounce: 0.5, friction: 0.8, rollDrag: 4, holdSlopeDeg: 20, wind: 0 },
-  canyon: { bounce: 0.55, friction: 0.7, rollDrag: 2.5, holdSlopeDeg: 18, wind: 3 },
-  ice: { bounce: 0.4, friction: 0.06, rollDrag: 1.2, holdSlopeDeg: 6, wind: 0 },
+  grass: { bounce: 0.5, friction: 0.8, rollDrag: 4, holdSlopeDeg: 20, wind: 0, gravity: 1 },
+  sand: { bounce: 0.3, friction: 0.9, rollDrag: 6, holdSlopeDeg: 26, wind: 0, gravity: 1 },
+  canyon: { bounce: 0.55, friction: 0.7, rollDrag: 2.5, holdSlopeDeg: 18, wind: 3, gravity: 1 },
+  clouds: { bounce: 0.68, friction: 0.8, rollDrag: 3.5, holdSlopeDeg: 20, wind: 0, gravity: 0.9 },
+  ice: { bounce: 0.4, friction: 0.06, rollDrag: 1.2, holdSlopeDeg: 6, wind: 0, gravity: 1 },
+  lava: { bounce: 0.6, friction: 0.9, rollDrag: 3, holdSlopeDeg: 24, wind: -1.5, gravity: 1 },
+  moon: { bounce: 0.5, friction: 0.7, rollDrag: 2.5, holdSlopeDeg: 20, wind: 0, gravity: 0.65 },
 };

@@ -28,12 +28,15 @@ function lookAhead(run, angle, dir) {
 function play(level) {
   const run = new LevelRun(level, SURFACES.grass);
   let lastX = -Infinity;
+  let timesStuck = 0;
   while (run.status === 'playing') {
     const { world } = run;
-    if (world.settled && Math.abs(world.velocity.x) <= 0.6) {
+    if (world.settled && Math.hypot(world.velocity.x, world.velocity.y) <= 0.6) {
       const from = world.position.x;
-      let best = { angle: 60, dir: -1, value: -Infinity };
+      // Shorter jumps back each time, for when there is a gap behind.
+      let best = { angle: [60, 75, 82][timesStuck++ % 3], dir: -1, value: -Infinity };
       if (Math.abs(from - lastX) >= 0.5) {
+        timesStuck = 0;
         for (let angle = 20; angle <= 86; angle += 3) {
           const value = lookAhead(run, angle, 1);
           if (value > best.value) best = { angle, dir: 1, value };

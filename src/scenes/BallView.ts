@@ -13,13 +13,16 @@ const IN_GAME_SIZE = 80;
  */
 export class BallView {
   readonly body: Phaser.GameObjects.Container;
+  /** Name of the texture, for effects that copy the ball. */
+  readonly texture: string;
   private readonly skin: Phaser.GameObjects.Image;
   private readonly shadow: Phaser.GameObjects.Image;
   private readonly ground: Vec[];
 
   constructor(scene: Phaser.Scene, ground: Vec[], ball: BallStyle) {
     this.ground = ground;
-    const skin = `ball-skin-${ball.id}`;
+    this.texture = `ball-skin-${ball.id}`;
+    const skin = this.texture;
     const light = `ball-light-${ball.id}`;
     if (!scene.textures.exists(skin)) {
       scene.textures.addCanvas(skin, shrink(ballSkin(ball.id)));

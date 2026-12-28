@@ -42,6 +42,12 @@ Each stage changes how the ball moves. The dashed path always includes the stage
 | Grass hills | Medium bounce. Grass slows a rolling ball steadily. Blades bend as the ball passes. |
 | Windy canyon | Higher bounce on rock. A steady wind pushes the ball in the air. Its direction and strength are shown. |
 | Ice peaks | Low friction. The ball slides far and holds only gentle slopes. |
+| Sunny beach | Sand. The ball hardly bounces, stops soon and holds steep slopes. |
+| Above the clouds | The highest bounce, and a slightly lighter pull. |
+| Lava rocks | A lively bounce, with a light wind against the ball. |
+| The moon | About two thirds of the normal pull, so jumps go much higher and farther. |
+
+Each stage also has its own song, landing sounds, things floating in the air and dust thrown up by the ball.
 
 ### Start page
 
@@ -60,14 +66,20 @@ One big picture at a time. It scrolls with a finger, a mouse drag, the wheel, th
 | Ball | Coins | | Stage | Coins |
 |---|---|---|---|---|
 | Red rubber | Free | | Grass hills | Free |
+| Watermelon | 2 | | Sunny beach | 3 |
 | Beach ball | 3 | | Windy canyon | 4 |
-| Tennis ball | 4 | | Ice peaks | 8 |
-| Basketball | 5 | | | |
-| Marble | 7 | | | |
+| Tennis ball | 4 | | Above the clouds | 6 |
+| Basketball | 5 | | Ice peaks | 8 |
+| Football | 6 | | Lava rocks | 8 |
+| Marble | 7 | | The moon | 9 |
+| Eight ball | 8 | | | |
+| Little planet | 8 | | | |
 | Bowling ball | 9 | | | |
+| Magma | 9 | | | |
+| Disco ball | 9 | | | |
 | Golden ball | 15 | | | |
 
-A level holds 12 or 13 coins, so one good run buys almost anything. Balls differ only in looks. Buying a ball or a stage uses coins but does not lower a score, unlike an upgrade. What is bought stays bought until the player leaves.
+A level holds 12 to 15 coins, so one good run buys almost anything. Balls differ only in looks. Buying a ball or a stage uses coins but does not lower a score, unlike an upgrade. What is bought stays bought until the player leaves.
 
 ### Difficulty
 
@@ -105,6 +117,8 @@ The five powerups came from the owner, who also decided that players collect the
 - Each held power has its own round button in a column on the left or right edge. The player chooses the side.
 - Phones: tap the button. Computers: keys 1 to 5, or click. Double jump also works by tapping the side to jump toward while in the air.
 - Different powers can be on at the same time, such as Powerball with Super bounce.
+- Each power has its own look, `src/scenes/PowerFx.ts`: fire for Powerball, a glowing spring for Super bounce, streaks and copies of the ball for Super speed, rings of air for Double jump, and a trail of copies back along the arc for Rewind. The edges of the screen light up in the power's color. In a room everyone sees everyone's effects.
+- On devices set to reduce motion, the screen does not shake or flash and there are fewer sparks.
 - Using one costs no score. The second jump of a double jump does not count as a jump. **(proposed)**
 - Upgrades last until the player leaves. Unused powers are lost when the level ends. **(proposed)**
 - The dashed path includes Powerball. **(proposed)**
@@ -131,12 +145,12 @@ The owner decided that a player plays one level at a time.
 
 Coins from finished levels go into a wallet. Coins spent on upgrades come off the next winning score. After 45 seconds without a touch, the game returns to the title, and the wallet, upgrades, and bought balls and stages reset for the next player.
 
-Levels are fixed and hand-made, so every player gets the same challenge. Level 1 teaches the jump, level 2 adds buildings, and level 3 has the tall peaks.
+Levels are fixed and hand-made, so every player gets the same challenge. There are ten: 1 teaches the jump, 2 adds buildings, 3 has tall peaks, 4 is a staircase, 5 rolls over hills, 6 crosses four gaps, 7 is a town to knock down, 8 goes into a pit and out again, 9 is all downhill, and 10 climbs to the summit with a bit of everything.
 
 ### Beat the pro
 
 - A pale ball, the ghost, replays the run to beat beside the player. Its name and score float above it.
-- Each level and difficulty has its own. The first is the computer's run, called Pro: 875 points on level 1, 600 on level 2 and 675 on level 3. It uses no powers or upgrades. `tools/make_pro_runs.mjs` records these runs again after a level or the physics changes.
+- Each level and difficulty has its own. The first is the computer's run, called Pro, with 550 to 1125 points depending on the level. It uses no powers or upgrades. `tools/make_pro_runs.mjs` records these runs again after a level or the physics changes.
 - A better run takes its place, by the same rules as the leaderboard, and carries that player's initials. The next player races it.
 - The result screen says how many points the player is ahead or behind.
 - Staff clearing the boards also brings the computer's runs back.
@@ -219,10 +233,10 @@ The owner chose Phaser. Physics runs in Planck, which is separate from Phaser's 
 ### Where the art and sound come from
 
 - Grass hills background: made with the Z-Image-Turbo model (Apache 2.0 license), seed 11, with this prompt: "Hand-painted gouache background for a 2D side-scrolling game, wide panorama of rolling green hills, layered soft meadows, small distant trees and a winding path, bright blue sky with a few soft brushed clouds, warm morning light, visible paint texture, calm lower third with simple hills, no characters, no text, no buildings, no frame"
-- Canyon and ice backgrounds: painted by our own script, `tools/paint_places.py`.
+- All other backgrounds: painted by our own script, `tools/paint_places.py`.
 - Balls: painted by our own code, `src/theme/ballArt.ts`. Object pictures: drawn by our own code, `src/theme/pictures.ts`.
 - Lettering: Barlow Condensed (SIL Open Font License).
-- All effects and the three songs: made by our own script, `tools/make_sounds.py`, which models how real objects ring, bounce and break. No recordings or samples are used.
+- All effects and the seven songs: made by our own script, `tools/make_sounds.py`, which models how real objects ring, bounce and break. No recordings or samples are used.
 - Wind and rolling noise: made while the game runs, from the place and the ball's speed.
 - Sounds that repeat often have several takes, and each play changes pitch and loudness a little.
 - The speaker button or a key, M at first, turns sound off, and the choice is saved.
@@ -230,7 +244,7 @@ The owner chose Phaser. Physics runs in Planck, which is separate from Phaser's 
 ## Checks
 
 - The previewed path matches the real flight up to first contact, for many angles and power levels.
-- An automatic player finishes every level with the base ball.
+- An automatic player finishes every level on every stage with the base ball.
 - With several balls, the rooms, turns, bumps and dropped players have tests, and the path preview matches what the server does.
 - Scoring, spending, time-out and reset rules have tests.
 - A long automatic run of repeated sessions shows no slowdown and no leftover state.
@@ -243,7 +257,7 @@ The owner chose Phaser. Physics runs in Planck, which is separate from Phaser's 
 3. Realistic ball movement for the three places. Done; still to be tuned by playing.
 4. Level 1: buildings, coins, star and score. Done.
 5. The five powerups. Done, and they stack.
-6. Upgrades and levels 2 and 3. Done; prices and strengths still to be tuned by playing.
+6. Upgrades and the other levels. Done; prices and strengths still to be tuned by playing.
 7. Session flow, leaderboard and second screen. Done.
 8. Art, sound and idle play. Done; the owner still has to listen and judge the sound.
 9. Playing with others. Built and tried with test players on one computer; real phones still to be tried.

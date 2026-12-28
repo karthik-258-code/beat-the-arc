@@ -10,18 +10,17 @@ type Chip = { x: number; y: number; vx: number; vy: number; life: number };
 const BLADE_GAP = 0.16;
 /** Blades grow on ground no steeper than this. */
 const MAX_BLADE_SLOPE = 1.2;
-const SPECKS = { grass: 0, canyon: 45, ice: 60 };
 
 const color = (hex: string) => parseInt(hex.slice(1), 16);
 const wrap = (v: number, size: number) => ((v % size) + size) % size;
 
-/** What the place does around the ball: bending grass, leaves on the wind, snow and ice spray. */
+/** What the place does around the ball: bending grass, spray from the ground, and leaves, snow, dust or embers in the air. */
 export class PlaceView {
   private readonly blades: Blade[] = [];
   private readonly chips: Chip[] = [];
   private readonly specks: Speck[];
   private readonly graphics: Phaser.GameObjects.Graphics;
-  /** Leaves and snow, behind the ground. */
+  /** What floats in the air, behind the ground. */
   private readonly air: Phaser.GameObjects.Graphics;
   private time = 0;
   private drift = 0;
@@ -34,7 +33,7 @@ export class PlaceView {
   ) {
     this.graphics = scene.add.graphics();
     this.air = scene.add.graphics().setDepth(-1);
-    this.specks = Array.from({ length: SPECKS[place.id] }, () => ({
+    this.specks = Array.from({ length: place.weather.count }, () => ({
       x: Math.random(), y: Math.random(), depth: 0.5 + Math.random() * 0.5, phase: Math.random() * 7,
     }));
     if (place.id === 'grass') this.plant(ground);
@@ -46,8 +45,22 @@ export class PlaceView {
     this.graphics.clear();
     this.air.clear();
     if (this.place.id === 'grass') this.drawGrass(dt, ball, velocity);
-    if (this.place.id === 'ice') this.drawSpray(dt, ball, velocity, touching);
+    if (this.place.spray) this.addSpray(ball, velocity, touching);
+    this.drawChips(dt, color(this.place.spray ?? this.place.edge));
     this.drawSpecks(dt);
+  }
+
+  /** Dust or grass thrown to both sides by a hard landing. */
+  land(ball: Vec, speed: number): void {
+    if (speed < 4) return;
+    const count = Math.min(16, Math.round(speed * 1.2));
+    for (let i = 0; i < count; i++) {
+      const side = i % 2 ? 1 : -1;
+      this.chips.push({
+        x: ball.x + side * BALL_RADIUS * 0.5, y: ball.y - BALL_RADIUS * 0.85,
+        vx: side * (0.8 + Math.random() * speed * 0.3), vy: 0.6 + Math.random() * speed * 0.22, life: 0.35 + Math.random() * 0.25,
+      });
+    }
   }
 
   private plant(ground: Vec[]): void {
@@ -86,7 +99,7 @@ export class PlaceView {
     }
   }
 
-  private drawSpray(dt: number, ball: Vec, velocity: Vec, touching: boolean): void {
+  private addSpray(ball: Vec, velocity: Vec, touching: boolean): void {
     const speed = Math.hypot(velocity.x, velocity.y);
     if (touching && speed > 2.5 && this.chips.length < 60) {
       this.chips.push({
@@ -94,6 +107,9 @@ export class PlaceView {
         vx: velocity.x * 0.25 + (Math.random() - 0.5) * 2, vy: 1 + Math.random() * speed * 0.3, life: 0.5,
       });
     }
+  }
+
+  private drawChips(dt: number, tint: number): void {
     for (let i = this.chips.length - 1; i >= 0; i--) {
       const chip = this.chips[i];
       chip.life -= dt;
@@ -104,29 +120,40 @@ export class PlaceView {
         this.chips.splice(i, 1);
         continue;
       }
-      this.graphics.fillStyle(0xffffff, chip.life * 2);
+      this.graphics.fillStyle(tint, Math.min(1, chip.life * 2));
       this.graphics.fillCircle(chip.x * PPM, -chip.y * PPM, 2.5);
     }
   }
 
-  /** Leaves and snow fill the view. Leaves move the way, and as fast as, the wind really blows. */
+  /** They fill the view, and move the way, and as fast as, the wind really blows. */
   private drawSpecks(dt: number): void {
     const view = this.scene.cameras.main.worldView;
-    const windy = this.place.id === 'canyon';
+    const { kind, color: hex } = this.place.weather;
+    const tint = color(hex);
     this.drift += this.surface.wind * 2.2 * PPM * dt;
     for (const s of this.specks) {
-      const x = view.left + wrap(s.x * view.width + this.drift * s.depth - view.left * s.depth, view.width);
-      const fall = windy ? Math.sin(this.time * 1.7 + s.phase) * 18 : this.time * 45 * s.depth;
+      const fall = {
+        none: 0, leaves: Math.sin(this.time * 1.7 + s.phase) * 18, snow: this.time * 45 * s.depth,
+        embers: -this.time * 60 * s.depth, dust: Math.sin(this.time * 0.6 + s.phase) * 14,
+      }[kind];
+      const sway = kind === 'embers' || kind === 'dust' ? Math.sin(this.time * 0.9 + s.phase * 3) * 16 : 0;
+      const x = view.left + wrap(s.x * view.width + this.drift * s.depth + sway - view.left * s.depth, view.width);
       const y = view.top + wrap(s.y * view.height + fall - view.top * s.depth, view.height);
-      if (windy) {
+      if (kind === 'leaves') {
         const turn = this.time * 5 * s.depth + s.phase;
         const reach = 6 * s.depth;
-        this.air.lineStyle(3.5 * s.depth, 0x8c3d1f);
+        this.air.lineStyle(3.5 * s.depth, tint);
         this.air.lineBetween(x - Math.cos(turn) * reach, y - Math.sin(turn) * reach, x + Math.cos(turn) * reach, y + Math.sin(turn) * reach);
-      } else {
-        this.air.fillStyle(0xffffff, 0.4 + s.depth * 0.4);
-        this.air.fillCircle(x, y, 1 + s.depth * 1.6);
+        continue;
       }
+      // Embers flicker, and dust comes and goes in the light.
+      const lit = kind === 'snow' ? 0.4 + s.depth * 0.4 : 0.35 + 0.35 * Math.sin(this.time * (kind === 'embers' ? 7 : 1.3) + s.phase * 5);
+      if (kind === 'embers') {
+        this.air.fillStyle(tint, lit * 0.3);
+        this.air.fillCircle(x, y, 3 + s.depth * 3);
+      }
+      this.air.fillStyle(tint, lit);
+      this.air.fillCircle(x, y, 1 + s.depth * 1.6);
     }
   }
 }

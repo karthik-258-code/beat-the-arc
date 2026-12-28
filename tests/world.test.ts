@@ -108,3 +108,19 @@ test('ball holds a gentle slope and rolls down a steep one', () => {
   expect(steep.resting).toBe(false);
   expect(steep.position.x).toBeLessThan(-2);
 });
+
+test('a ball that jumped off the wall of a gap still comes back to the ground it left', () => {
+  const gap: Level = {
+    ground: [{ x: -10, y: 0 }, { x: 0, y: 0 }, { x: 0, y: -20 }, { x: 4, y: -20 }, { x: 4, y: 0 }, { x: 14, y: 0 }],
+    spawn: { x: -2, y: 0.4 },
+    killY: -10,
+  };
+  const w = settled(gap);
+  w.jump(10, 1);
+  for (let i = 0; i < 300 && !(w.position.y < -0.5 && w.canJump()); i++) w.advance(MS);
+  expect(w.position.y).toBeLessThan(-0.5);
+  expect(w.jump(25, 1)).toBe(true);
+  run(w, 4000);
+  expect(w.resting).toBe(true);
+  expect(w.position.x).toBeCloseTo(-2, 1);
+});

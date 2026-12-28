@@ -84,24 +84,26 @@ export class Backdrop {
   }
 
   private drawWeather(t: number): void {
-    const { c, width, height, place } = this;
-    const count = place.id === 'ice' ? 70 : place.id === 'canyon' ? 34 : 14;
+    const { c, width, height } = this;
+    const { kind, color, count } = this.place.weather;
     const wrap = (v: number, size: number) => (((v % size) + size) % size) - 20;
-    for (const f of this.flakes.slice(0, count)) {
-      if (place.id === 'ice') {
-        c.beginPath();
-        c.arc(wrap(f.x * width + Math.sin(t + f.phase) * 22, width + 40), wrap(f.y * height + t * 55 * f.depth, height + 40), 1.2 + f.depth * 2.6, 0, Math.PI * 2);
-        c.fillStyle = `rgba(255,255,255,${0.45 + f.depth * 0.5})`;
-        c.fill();
-        continue;
-      }
-      const windy = place.id === 'canyon';
+    // Grass hills have nothing in the air while playing, but a few seeds drift here.
+    for (const f of this.flakes.slice(0, kind === 'none' ? 14 : count)) {
+      const sway = Math.sin(t * 1.7 + f.phase) * 26;
+      const windy = kind === 'leaves';
+      const across = windy ? t * 330 * f.depth : kind === 'snow' || kind === 'embers' ? Math.sin(t + f.phase) * 22 : t * 22 * f.depth;
+      const down = kind === 'snow' ? t * 55 * f.depth : kind === 'embers' ? -t * 75 * f.depth : sway;
       c.save();
-      c.translate(wrap(f.x * width + t * (windy ? 330 : 22) * f.depth, width + 40), wrap(f.y * height + Math.sin(t * 1.7 + f.phase) * 26, height));
-      c.rotate(windy ? t * 5 * f.depth + f.phase : Math.sin(t + f.phase));
+      c.translate(wrap(f.x * width + across, width + 40), wrap(f.y * height + down, height + 40));
       c.beginPath();
-      c.ellipse(0, 0, windy ? 7 * f.depth : 3, windy ? 3 * f.depth : 2, 0, 0, Math.PI * 2);
-      c.fillStyle = windy ? '#8c3d1f' : 'rgba(255,255,255,.8)';
+      if (windy) {
+        c.rotate(t * 5 * f.depth + f.phase);
+        c.ellipse(0, 0, 7 * f.depth, 3 * f.depth, 0, 0, Math.PI * 2);
+      } else {
+        c.arc(0, 0, 1.2 + f.depth * 2.4, 0, Math.PI * 2);
+        c.globalAlpha = kind === 'snow' || kind === 'none' ? 0.45 + f.depth * 0.45 : 0.5 + 0.4 * Math.sin(t * (kind === 'embers' ? 6 : 1.3) + f.phase * 5);
+      }
+      c.fillStyle = color;
       c.fill();
       c.restore();
     }

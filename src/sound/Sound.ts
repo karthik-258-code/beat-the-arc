@@ -6,7 +6,17 @@ const FILES = import.meta.glob<string>('../assets/sound/*.mp3', { eager: true, q
 const URLS = new Map(Object.entries(FILES).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url]));
 
 /** Seconds until a song starts again. The file is longer: its last chord rings over the new start. */
-const SONG_SECONDS: Record<PlaceId, number> = { grass: 36.2264, canyon: 32.7273, ice: 31.3043 };
+const SONG_SECONDS: Record<PlaceId, number> = { grass: 36.2264, sand: 34.2857, canyon: 32.7273, clouds: 34.2857, ice: 31.3043, lava: 32.5424, moon: 26.6667 };
+/** How bright rolling sounds, how loud it is, and how loud and high the moving air is. */
+const AIR: Record<PlaceId, { bright: number; roll: number; wind: number; pitch: number }> = {
+  grass: { bright: 900, roll: 0.2, wind: 0.045, pitch: 380 },
+  sand: { bright: 700, roll: 0.24, wind: 0.08, pitch: 520 },
+  canyon: { bright: 520, roll: 0.2, wind: 0.17, pitch: 380 },
+  clouds: { bright: 600, roll: 0.08, wind: 0.13, pitch: 560 },
+  ice: { bright: 1500, roll: 0.1, wind: 0.09, pitch: 620 },
+  lava: { bright: 420, roll: 0.22, wind: 0.12, pitch: 180 },
+  moon: { bright: 650, roll: 0.12, wind: 0, pitch: 300 },
+};
 const MUTE_KEY = 'ball-game.muted.v1';
 const MUSIC_LEVEL = 0.32;
 
@@ -107,8 +117,8 @@ class Sound {
     if (!this.roll || !this.context) return;
     const now = this.context.currentTime;
     const amount = Math.min(1, speed / 12);
-    const bright = this.place === 'ice' ? 1500 : this.place === 'canyon' ? 520 : 900;
-    this.roll.gain.gain.setTargetAtTime(amount ** 1.3 * (this.place === 'ice' ? 0.1 : 0.2), now, 0.05);
+    const { bright, roll } = AIR[this.place ?? 'grass'];
+    this.roll.gain.gain.setTargetAtTime(amount ** 1.3 * roll, now, 0.05);
     this.roll.filter.frequency.setTargetAtTime(bright * (0.4 + amount), now, 0.05);
   }
 
@@ -187,10 +197,10 @@ class Sound {
       song.next = Math.max(now, song.next) + SONG_SECONDS[song.place];
     }
     if (breeze && this.place) {
-      const windy = this.place === 'canyon' ? 0.17 : this.place === 'ice' ? 0.09 : 0.045;
+      const { wind, pitch } = AIR[this.place];
       const gust = 0.6 + 0.4 * Math.sin(now * 0.41) * Math.sin(now * 0.17 + 1);
-      breeze.gain.gain.setTargetAtTime(windy * gust, now, 0.8);
-      breeze.filter.frequency.setTargetAtTime((this.place === 'ice' ? 620 : 380) * (0.7 + gust * 0.6), now, 0.8);
+      breeze.gain.gain.setTargetAtTime(wind * gust, now, 0.8);
+      breeze.filter.frequency.setTargetAtTime(pitch * (0.7 + gust * 0.6), now, 0.8);
     }
     if (this.place === 'grass' && now > this.nextBird) {
       if (this.nextBird > 0) this.play('bird', { gain: 0.05 + Math.random() * 0.1, rate: 0.9 + Math.random() * 0.2 });

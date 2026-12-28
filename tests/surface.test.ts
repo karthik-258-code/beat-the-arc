@@ -3,9 +3,10 @@ import type { Level } from '../src/levels/testHill';
 import { BALL_RADIUS, STEP } from '../src/sim/constants';
 import { SURFACES } from '../src/sim/surface';
 import { BallWorld } from '../src/sim/world';
+import { PLACES as PLACE_STYLES } from '../src/theme/places';
 
 const MS = STEP * 1000;
-const PLACES = ['grass', 'canyon', 'ice'] as const;
+const PLACES = PLACE_STYLES.map((p) => p.id);
 const flat = (y = BALL_RADIUS): Level => ({
   ground: [{ x: -500, y: 0 }, { x: 500, y: 0 }],
   spawn: { x: 0, y },
@@ -36,8 +37,8 @@ test.each(PLACES)('%s returns its own share of landing speed', (place) => {
   expect(up / down).toBeLessThan(SURFACES[place].bounce + 0.06);
 });
 
-test('the ball travels farthest on ice and shortest on grass', () => {
-  const stop = (place: (typeof PLACES)[number]) => {
+test('the ball travels farthest on ice, then in the canyon, on grass and on sand', () => {
+  const stop = (place: 'grass' | 'canyon' | 'ice' | 'sand') => {
     // Same surface without wind, so only the ground is compared.
     const w = new BallWorld(flat(), { ...SURFACES[place], wind: 0 });
     run(w, 500);
@@ -46,7 +47,8 @@ test('the ball travels farthest on ice and shortest on grass', () => {
     expect(w.resting, place).toBe(true);
     return w.position.x;
   };
-  const [grass, canyon, ice] = PLACES.map(stop);
+  const [sand, grass, canyon, ice] = (['sand', 'grass', 'canyon', 'ice'] as const).map(stop);
+  expect(grass).toBeGreaterThan(sand);
   expect(canyon).toBeGreaterThan(grass);
   expect(ice).toBeGreaterThan(canyon * 1.5);
 });
@@ -95,4 +97,22 @@ test('grass holds a slope that ice does not', () => {
   };
   expect(after('grass').resting).toBe(true);
   expect(after('ice').position.x).toBeLessThan(-1);
+});
+
+test('a jump on the moon goes higher and farther, and the ball still rests there', () => {
+  const flight = (place: 'grass' | 'moon') => {
+    const w = new BallWorld(flat(), SURFACES[place]);
+    run(w, 1000);
+    expect(w.resting, place).toBe(true);
+    const path = w.predict(60, 1);
+    return { top: Math.max(...path.map((p) => p.y)), far: path.at(-1)!.x };
+  };
+  expect(flight('moon').top).toBeGreaterThan(flight('grass').top * 1.4);
+  expect(flight('moon').far).toBeGreaterThan(flight('grass').far * 1.4);
+});
+
+test('lower gravity pulls less on slopes too, so a held slope still holds', () => {
+  const w = new BallWorld(slope(15), SURFACES.moon);
+  run(w, 2000);
+  expect(w.resting).toBe(true);
 });

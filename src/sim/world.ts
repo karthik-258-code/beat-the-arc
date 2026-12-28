@@ -17,6 +17,8 @@ const REST_SPEED = 0.25;
 const REST_STEPS = 10;
 /** Unbroken contact needed before a new aim can start, so it does not flicker between bounces. */
 const SETTLE_STEPS = 6;
+/** Steepest place, in degrees, that a fallen ball may be put back on. */
+const MAX_RETURN_SLOPE = 60;
 const MAX_PREVIEW_STEPS = 600;
 /** Contacts this soon after launch are the ball scraping off a slope or wall it leans on. */
 const LAUNCH_STEPS = 10;
@@ -64,7 +66,7 @@ export class BallWorld {
     const { friction, bounce } = surface;
     this.lastRest = { ...level.spawn };
     this.previous = { ...level.spawn };
-    this.world = beside?.world ?? new World({ gravity: new Vec2(0, GRAVITY) });
+    this.world = beside?.world ?? new World({ gravity: new Vec2(0, GRAVITY * surface.gravity) });
     this.blockBodies = beside?.blockBodies ?? new Set();
     this.land = beside?.land ?? this.world.createBody();
     if (!beside) {
@@ -168,7 +170,8 @@ export class BallWorld {
   jump(angleDeg: number, dir: Dir): boolean {
     if (!this.canJump()) return false;
     // After a fall the ball comes back to where it last jumped from.
-    if (this.onGround()) this.lastRest = this.position;
+    // The wall of a gap does not count: from there it could never get out.
+    if (this.onGround() && (this.resting || (this.groundSlope() ?? 90) <= MAX_RETURN_SLOPE)) this.lastRest = this.position;
     this.jumpedFrom = this.lastRest;
     this.launch(angleDeg, dir);
     this.powerArmed = false;
@@ -381,7 +384,7 @@ export class BallWorld {
     const n = this.groundNormal();
     if (!n) return;
     const mass = this.ball.getMass();
-    const along = GRAVITY * n.x;
+    const along = GRAVITY * this.surface.gravity * n.x;
     // Gravity along the surface tangent (n.y, -n.x), reversed.
     this.ball.applyForceToCenter(new Vec2(mass * along * n.y, -mass * along * n.x));
   }

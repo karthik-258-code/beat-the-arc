@@ -205,7 +205,7 @@ export class PartyFlow {
       <ul class="members">${room.members.map((m) => `<li>${dot(m)}<span>${safe(m.name)}${m.id === you ? ' (you)' : ''}</span>${m.id === room.host ? '<small>host</small>' : ''}</li>`).join('')}
         ${room.members.length < MAX_PLAYERS ? `<li class="open">${room.members.length === 1 ? 'Waiting for others' : 'Room for more'}</li>` : ''}</ul>
       <div class="choices" role="group" aria-label="Mode">${MODES.filter((m) => m.id !== 'story').map((m) => `<button type="button" class="quiet" data-mode="${m.id}" aria-pressed="${m.id === room.mode}" ${host ? '' : 'disabled'}>${m.name}</button>`).join('')}</div>
-      <div class="choices" role="group" aria-label="Level">${LEVELS.map((_, i) => `<button type="button" class="quiet" data-level="${i}" aria-pressed="${i === room.level}" ${host ? '' : 'disabled'}>Level ${i + 1}</button>`).join('')}</div>
+      <div class="choices numbers" role="group" aria-label="Level"><span aria-hidden="true">Level</span>${LEVELS.map((_, i) => `<button type="button" class="quiet" data-level="${i}" aria-label="Level ${i + 1}" aria-pressed="${i === room.level}" ${host ? '' : 'disabled'}>${i + 1}</button>`).join('')}</div>
       <p class="about">${placeById(room.place).name}. ${room.mode === 'turns' ? 'One jump each, in order.' : 'Everyone jumps whenever they like.'}${next && !playing ? ` Pick level ${room.level + 2} to move on.` : ''}</p>
       <div class="panel-actions"><button type="button" class="quiet" data-do="leave">Leave</button>
         ${playing ? '<p class="wait">A level is on. You join the next one.</p>'

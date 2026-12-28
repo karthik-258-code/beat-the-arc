@@ -136,8 +136,8 @@ export class Menu {
       <dialog class="levels board-dialog" aria-labelledby="board-title">
         <form method="dialog">
           <h2 id="board-title">Leaderboard</h2>
-          <div class="board-levels" role="group" aria-label="Level">
-            ${LEVELS.map((_, i) => `<button type="button" class="back" data-board="${i}">Level ${i + 1}</button>`).join('')}
+          <div class="board-levels" role="group" aria-label="Level"><span aria-hidden="true">Level</span>
+            ${LEVELS.map((_, i) => `<button type="button" class="back" data-board="${i}" aria-label="Level ${i + 1}">${i + 1}</button>`).join('')}
           </div>
           <div class="board-body"></div>
           <div class="level-actions">

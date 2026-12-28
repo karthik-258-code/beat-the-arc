@@ -30,6 +30,7 @@ export class Room {
   private lastBlocks = '';
   private smashed: [number, number][] = [];
   private hits = new Map<number, number>();
+  private used: [number, number][] = [];
   /** When someone last did something, to close forgotten rooms. */
   lastUsed = Date.now();
 
@@ -87,10 +88,10 @@ export class Room {
         if (Number.isFinite(message.angle)) run?.jump(id, Math.min(90, Math.max(0, message.angle)), message.dir === -1 ? -1 : 1);
         break;
       case 'double':
-        run?.doubleJump(id, message.dir === -1 ? -1 : 1);
+        if (run?.doubleJump(id, message.dir === -1 ? -1 : 1)) this.used.push([id, POWER_IDS.indexOf('double')]);
         break;
       case 'power':
-        if (POWER_IDS.includes(message.id)) run?.use(id, message.id);
+        if (POWER_IDS.includes(message.id) && run?.use(id, message.id)) this.used.push([id, POWER_IDS.indexOf(message.id)]);
         break;
       case 'emoji':
         if (!Number.isInteger(message.n) || !EMOJIS[message.n] || Date.now() - seat.lastEmoji < EMOJI_GAP_MS) return;
@@ -128,6 +129,7 @@ export class Room {
     this.lastBlocks = '';
     this.smashed = [];
     this.hits.clear();
+    this.used = [];
     this.tell({ t: 'begin', room: this.info() });
     this.tell(this.snapshot(this.run));
   }
@@ -137,9 +139,10 @@ export class Room {
     const blocksKey = JSON.stringify(blocks);
     const moved = blocksKey !== this.lastBlocks;
     this.lastBlocks = blocksKey;
-    const { smashed } = this;
+    const { smashed, used } = this;
     const hits = [...this.hits].map(([id, speed]): [number, number] => [id, round(speed)]);
     this.smashed = [];
+    this.used = [];
     this.hits.clear();
     return {
       t: 'snap', at: Math.round(this.steps * STEP * 1000), left: round(run.secondsLeft), turn: run.turnOf,
@@ -156,7 +159,7 @@ export class Room {
         };
       }),
       coins: [...run.coins], powerups: [...run.powerups],
-      ...(moved ? { blocks } : {}), ...(smashed.length ? { smashed } : {}), ...(hits.length ? { hits } : {}),
+      ...(moved ? { blocks } : {}), ...(smashed.length ? { smashed } : {}), ...(hits.length ? { hits } : {}), ...(used.length ? { used } : {}),
     };
   }
 

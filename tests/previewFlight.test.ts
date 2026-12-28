@@ -9,7 +9,7 @@ const run = (w: BallWorld, ms: number) => {
   for (let t = 0; t < ms; t += MS) w.advance(MS);
 };
 
-const cases = (['grass', 'canyon', 'ice'] as const).flatMap((place) =>
+const cases = (['grass', 'canyon', 'ice', 'lava', 'moon'] as const).flatMap((place) =>
   ([1, -1] as const).flatMap((dir) => [
     { place, dir, side: 'left', from: -9, to: 22 },
     { place, dir, side: 'right', from: 22, to: 53 },

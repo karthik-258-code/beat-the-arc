@@ -11,6 +11,10 @@
   --go: linear-gradient(var(--ball-light), var(--ball) 50%, color-mix(in srgb, var(--ball) 80%, #000));
 }
 :root[data-place='canyon'] { --panel: #46352e; --panel-deep: #221814; --trim: #e2a661; }
+:root[data-place='sand'] { --panel: #4a4334; --panel-deep: #241f17; --trim: #ffd98a; }
+:root[data-place='clouds'] { --panel: #46506a; --panel-deep: #202638; --trim: #ffe3ee; }
+:root[data-place='lava'] { --panel: #40262b; --panel-deep: #1d0f13; --trim: #ff8f42; }
+:root[data-place='moon'] { --panel: #353b55; --panel-deep: #161a2b; --trim: #d5dcf2; }
 :root[data-place='ice'] { --panel: #31404f; --panel-deep: #161f29; --trim: #cfe6f7; }
 
 .menu {
@@ -149,7 +153,12 @@
 .levels .star { display: block; width: 52px; margin: 0 auto 4px; }
 .board-dialog { width: min(980px, calc(100vw - 24px)); }
 .board-body { margin-bottom: 16px; }
-.board-levels { display: flex; gap: 10px; margin-bottom: 14px; }
+.board-levels { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 20px; }
+.menu .board-levels .back { flex: 1; min-width: 0; padding-inline: 0; }
+@media (max-width: 560px) {
+  .board-levels { display: grid; grid-template-columns: repeat(5, 1fr); }
+  .board-levels span { display: none; }
+}
 .level-actions { display: flex; gap: 14px; justify-content: space-between; }
 .menu .back, .menu .side-choice button, .menu .key-help button { min-height: 46px; padding: 6px 20px; border: 3px solid var(--line); border-radius: 6px; background: linear-gradient(#56606a, #2d3339); box-shadow: inset 0 2px 0 #fff4; font-size: 20px; }
 .menu .back[aria-pressed='true'], .menu .side-choice button[aria-pressed='true'] { background: linear-gradient(#fff, #c3cbd0); color: var(--card-ink); box-shadow: inset 0 -6px 0 var(--ball); }
@@ -215,6 +224,11 @@
   .part b { font-size: 24px; }
   .price { min-height: 40px; font-size: 22px; }
   .key-groups { grid-template-columns: repeat(3, 1fr); }
+}
+/* A window that is nearly square has room beside the picture, but not under it. */
+@media (max-width: 720px) and (orientation: portrait) and (min-aspect-ratio: 7/10) {
+  .menu .step { top: 50%; left: calc(50% - var(--w) / 2 - 76px); width: 60px; height: 76px; margin-top: -56px; }
+  .menu .next-step { left: auto; right: calc(50% - var(--w) / 2 - 76px); }
 }
 /* Phone held sideways: everything a size smaller. */
 @media (max-height: 520px) and (orientation: landscape) {
@@ -415,7 +429,12 @@
   .hud-players { min-width: 0; gap: 3px; font-size: 15px; }
 }
 
+/* A power lights up the edges of the screen in its own color. */
+.power-flash { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, #0000 48%, var(--power)); animation: power-flash .6s ease-out; }
+@keyframes power-flash { 0% { opacity: 0; } 15% { opacity: .75; } 100% { opacity: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
   .menu * { transition: none !important; }
   .hud-lesson, .here { animation: none !important; }
+  .power-flash { display: none; }
 }

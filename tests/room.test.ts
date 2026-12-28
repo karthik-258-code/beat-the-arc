@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, expect, test } from 'vitest';
 import { WebSocket } from 'ws';
-import { cleanCode, cleanName, CODE_LETTERS, MAX_PLAYERS, type ClientMessage, type ServerMessage, type Snapshot } from '../src/party/protocol';
+import { cleanCode, cleanName, CODE_LETTERS, MAX_PLAYERS, POWER_IDS, type ClientMessage, type ServerMessage, type Snapshot } from '../src/party/protocol';
 import { addParty } from '../src/server/party';
 import { Room } from '../src/server/Room';
 
@@ -153,4 +153,21 @@ test('two devices meet over the network', async () => {
   b.ws.close();
   await a.wait('snap', (m) => m.balls.length === 1);
   a.ws.close();
+});
+
+test('everyone is told once when a power works, and never when it does nothing', () => {
+  const { r, inbox, go } = room();
+  const used = (i: number) => inbox[i].flatMap((m) => (m.t === 'snap' ? m.used ?? [] : []));
+  r.handle(1, { t: 'start' });
+  go(0.5);
+  r.handle(2, { t: 'power', id: 'double' }); // it is on the ground
+  r.handle(2, { t: 'power', id: 'rewind' }); // it has none
+  go(0.2);
+  expect(used(0)).toEqual([]);
+  r.handle(2, { t: 'jump', angle: 60, dir: 1 });
+  go(0.4);
+  r.handle(2, { t: 'double', dir: 1 });
+  go(0.5);
+  expect(used(0)).toEqual([[2, POWER_IDS.indexOf('double')]]);
+  expect(used(1)).toEqual(used(0));
 });

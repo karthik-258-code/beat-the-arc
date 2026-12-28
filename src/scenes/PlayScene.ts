@@ -5,6 +5,7 @@ import { GhostView } from './GhostView';
 import { LevelView, STAR_TAKE_SECONDS } from './LevelView';
 import { PartyView } from './PartyView';
 import { PlaceView } from './PlaceView';
+import { PowerFx, reducedMotion } from './PowerFx';
 import { Scenery } from './Scenery';
 import type { RunLike, WorldLike } from './runLike';
 import { controls, type Action } from '../controls/Controls';
@@ -13,7 +14,7 @@ import type { Member } from '../party/protocol';
 import type { RemoteRun } from '../party/RemoteRun';
 import { AutoPlayer, type Plan } from '../sim/autoPlayer';
 import { AimInput, type AimSource } from '../sim/aimInput';
-import { BALL_RADIUS, PIXELS_PER_METER as PPM, type Dir } from '../sim/constants';
+import { BALL_RADIUS, PIXELS_PER_METER as PPM, type Dir, type Vec } from '../sim/constants';
 import type { Ghost } from '../sim/ghosts';
 import { dashes, visiblePath, type Difficulty } from '../sim/preview';
 import { Tutorial, type TutorialStep } from '../sim/tutorial';
@@ -104,6 +105,7 @@ export class PlayScene extends Phaser.Scene {
   private terrain!: Phaser.GameObjects.Graphics;
   private guide!: Phaser.GameObjects.Graphics;
   private ball!: BallView;
+  private fx!: PowerFx;
   private cancelButtons: HTMLButtonElement[] = [];
   private hud!: HTMLDivElement;
   private hintShown = '';
@@ -163,6 +165,7 @@ export class PlayScene extends Phaser.Scene {
     this.ghostView = this.setup.ghost && new GhostView(this, this.setup.ghost);
     this.partyView = this.setup.party ? new PartyView(this, this.setup.party.run, this.setup.party.members) : null;
     this.ball = new BallView(this, this.level.ground, ballById(this.setup.ball));
+    this.fx = new PowerFx(this, this.ball.texture, (strength) => this.shake(strength));
     this.placeView = new PlaceView(this, this.level.ground, this.place, this.surface);
     this.guide = this.add.graphics();
 
@@ -199,9 +202,14 @@ export class PlayScene extends Phaser.Scene {
     this.ball.show(p, this.sim.rotation);
     if (this.setup.party) {
       this.ball.setVisible(!this.setup.party.run.mine?.gone);
-      this.partyView!.update();
+      for (const used of this.setup.party.run.takeUsed()) {
+        if (used.ball === this.setup.party.run.me) this.showPower(used.id, used.at, used.from);
+        else this.partyView!.power(used);
+      }
+      this.partyView!.update(delta);
       this.showPlayers(this.setup.party);
     }
+    this.fx.update(delta, p, this.sim.velocity, this.sim.powerArmed, this.sim.bounceArmed, !this.setup.party?.run.mine?.gone);
     this.placeView.update(delta, p, this.sim.velocity, this.sim.touching);
     this.moveScenery();
     this.drawGuide();
@@ -226,6 +234,7 @@ export class PlayScene extends Phaser.Scene {
     if (heard.bounceArmed && !this.sim.bounceArmed) sound.play('spring', { gain: 0.8 });
     heard.bounceArmed = this.sim.bounceArmed;
     if (hit > 1.2) {
+      this.placeView.land(this.sim.drawPosition, hit);
       const force = Math.min(1, hit / 15);
       // A hard landing is louder and a little deeper.
       sound.play(`bounce-${this.place.id}`, { gain: 0.12 + force ** 1.4 * 0.75, rate: 1.12 - force * 0.18 });
@@ -363,11 +372,29 @@ export class PlayScene extends Phaser.Scene {
   private usePower(id: PowerupId): void {
     const { run } = this;
     if (!run || this.finished || !run.count(id)) return;
+    const from = this.sim.drawPosition;
     if (run.use(id)) {
+      // In a room the server says when it worked.
+      if (!this.setup.party) this.showPower(id, this.sim.drawPosition, from);
       sound.play(POWER_SOUNDS[id], { gain: 0.5, rate: id === 'double' ? 1.2 : 1 });
       return;
     }
     this.notice = { text: POWERUPS[id].whyNot, until: performance.now() + 1800 };
+  }
+
+  private showPower(id: PowerupId, at: Vec, from: Vec): void {
+    this.fx.use(id, at, from);
+    const flash = document.createElement('div');
+    flash.className = 'power-flash';
+    flash.style.setProperty('--power', POWERUPS[id].color);
+    flash.addEventListener('animationend', () => flash.remove());
+    // Replacing the last one also clears any that never got to play.
+    this.hud.querySelector('.power-flash')?.remove();
+    this.hud.append(flash);
+  }
+
+  private shake(strength: number): void {
+    if (!reducedMotion()) this.cameras.main.shake(160, strength);
   }
 
   /** Shows an emoji over a player's ball. */
@@ -436,7 +463,10 @@ export class PlayScene extends Phaser.Scene {
         this.rate(shot.angleDeg, shot.dir, rising);
         if (this.jump(shot.angleDeg, shot.dir)) this.tutorial?.on('jump');
       } else if (pressed?.inAir && performance.now() - pressed.at < TAP_MS) {
-        if (this.run?.doubleJump(pressed.dir)) sound.play('jump', { gain: 0.5, rate: 1.2 });
+        if (this.run?.doubleJump(pressed.dir)) {
+          sound.play('jump', { gain: 0.5, rate: 1.2 });
+          if (!this.setup.party) this.showPower('double', this.sim.drawPosition, this.sim.drawPosition);
+        }
       }
     };
 
@@ -575,10 +605,6 @@ export class PlayScene extends Phaser.Scene {
       this.guide.lineStyle(1.25, 0xffffff, 0.6);
       this.guide.strokeCircle(this.ball.x, this.ball.y, BALL_RADIUS * PPM * 1.5);
     }
-    this.armed().forEach((id, i) => {
-      this.guide.lineStyle(3, color(POWERUPS[id].color));
-      this.guide.strokeCircle(this.ball.x, this.ball.y, BALL_RADIUS * PPM * (1.25 + i * 0.25));
-    });
     const aim = this.aim.current(performance.now());
     if (!aim) return;
 
