@@ -151,7 +151,7 @@ test('two devices meet over the network', async () => {
   await b.wait('snap', (m) => m.balls.some((ball) => (ball.flags & 1) > 0));
   b.say({ t: 'jump', angle: 60, dir: 1 });
   await a.wait('snap', (m) => m.balls[1].jumps === 1);
-  b.ws.close();
+  b.say({ t: 'leave' });
   await a.wait('snap', (m) => m.balls.length === 1);
   a.ws.close();
 });

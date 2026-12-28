@@ -22,6 +22,7 @@ export class PartyLink {
   };
 
   close(): void {
+    this.send({ t: 'leave' });
     this.closed = true;
     this.socket.close();
   }

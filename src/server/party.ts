@@ -60,6 +60,10 @@ export function addParty(server: Pick<Server, 'on' | 'off'>): () => void {
       }
       const message = parse(String(data));
       if (!message) return;
+      if (message.t === 'leave') {
+        ws.terminate();
+        return;
+      }
       if (room) {
         if (screen) room.handleScreen(message);
         else room.handle(id, message);

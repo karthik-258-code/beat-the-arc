@@ -26,6 +26,8 @@ export type ClientMessage =
   | ({ t: 'join'; code: string; line?: boolean } & Look)
   | ({ t: 'setup' } & Setup)
   | { t: 'start' }
+  /** Going away on purpose. A host may be slow to report a closed connection. */
+  | { t: 'leave' }
   | { t: 'jump'; angle: number; dir: Dir }
   | { t: 'double'; dir: Dir }
   | { t: 'power'; id: PowerupId }
