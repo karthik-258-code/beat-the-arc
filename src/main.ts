@@ -48,7 +48,6 @@ function startGame(): void {
     (choice) => flow.start(choice), (choice) => flow.party.open(choice), () => who.open(),
   );
   const flow = new Flow(game, menu, board, ghosts, progress, online, who);
-  menu.setName(who.name);
   // Runs from a visit without internet.
   void online.send();
   addEventListener('online', () => void online.send());
@@ -60,7 +59,6 @@ function startGame(): void {
   const join = () => {
     if (code) flow.party.open({ ...menu.chosen, mode: 'together' }, code);
   };
-  if (who.name) join();
-  else who.open(join);
+  who.open(join);
   if (import.meta.env.DEV) Object.assign(window, { game, flow, sound });
 }

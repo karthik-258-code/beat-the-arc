@@ -1,3 +1,4 @@
+import logo from '../assets/art/logo.webp';
 import type { OnlineScores } from '../online/OnlineScores';
 import type { StoreLike } from '../sim/leaderboard';
 import { cleanName, NAME_LENGTH } from '../sim/names';
@@ -5,7 +6,7 @@ import { cleanName, NAME_LENGTH } from '../sim/names';
 /** The same place the rooms kept their name before. */
 const NAME_KEY = 'ball-game.name.v1';
 
-/** Asks who is playing. The name goes on every leaderboard and in rooms. */
+/** The title screen. It asks who is playing. The name goes on every leaderboard and in rooms. */
 export class NameDialog {
   /** Empty until someone has said who they are. */
   name = '';
@@ -15,8 +16,8 @@ export class NameDialog {
   private visit = 0;
 
   constructor(private readonly store: StoreLike, private readonly online: OnlineScores, private readonly onName: (name: string) => void) {
-    this.dialog.className = 'flow-panel party name-dialog';
-    this.dialog.setAttribute('aria-labelledby', 'name-title');
+    this.dialog.className = 'title-screen';
+    this.dialog.setAttribute('aria-label', 'Beat the Arc. Who is playing?');
     document.body.append(this.dialog);
     // The start page and the game listen for keys too. Typing a name must not reach them.
     for (const type of ['keydown', 'keyup'] as const) this.dialog.addEventListener(type, (event) => event.stopPropagation());
@@ -24,7 +25,6 @@ export class NameDialog {
       if (!this.name) event.preventDefault();
     });
     this.dialog.addEventListener('close', () => this.visit++);
-    this.name = this.last();
   }
 
   /** `then` runs once there is a name. */
@@ -32,11 +32,12 @@ export class NameDialog {
     if (this.dialog.open) return;
     this.then = then;
     this.visit++;
-    this.dialog.innerHTML = `<h2 id="name-title">Who is playing?</h2>
-      <p class="problem" role="alert"></p>
-      <form><label class="field">Username
+    this.dialog.classList.remove('leaving');
+    this.dialog.innerHTML = `<img class="logo" src="${logo}" alt="Beat the Arc" width="1100" height="850" draggable="false">
+      <form class="flow-panel party"><label class="field">Username
         <input name="name" maxlength="${NAME_LENGTH * 2}" autocomplete="off" spellcheck="false" required></label>
-        <p class="about">It shows on the leaderboard, so do not use your full name.</p>
+        <p class="problem" role="alert"></p>
+        <p class="about">Everyone sees it on the leaderboard, so do not use your full name.</p>
         <div class="panel-actions">${this.name ? '<button type="button" class="quiet">Back</button>' : ''}<button type="submit" class="go">Play</button></div></form>`;
     const input = this.dialog.querySelector('input')!;
     input.value = this.name || this.last();
@@ -47,7 +48,9 @@ export class NameDialog {
       void this.take(cleanName(input.value).trim());
     });
     this.dialog.showModal();
-    input.select();
+    // A name is there already, so do not bring up a phone's keyboard.
+    if (input.value && !this.name) this.dialog.querySelector<HTMLElement>('.go')!.focus();
+    else input.select();
   }
 
   /** The player left. The next one is asked again. */
@@ -65,7 +68,8 @@ export class NameDialog {
     }
     button.disabled = true;
     const { visit } = this;
-    const answer = await this.online.claim(name);
+    // A name used here before is ready at once. Saving a score checks it again.
+    const answer = name === this.last() ? 'ok' : await this.online.claim(name);
     if (visit !== this.visit) return;
     button.disabled = false;
     if (answer === 'taken') {
@@ -80,10 +84,24 @@ export class NameDialog {
     } catch {
       // The name still works for this visit.
     }
-    const { then } = this;
-    this.dialog.close();
     this.onName(name);
-    then?.();
+    this.leave();
+  }
+
+  /** The logo flies off and shows the start page behind it. */
+  private leave(): void {
+    const { then, visit } = this;
+    const end = () => {
+      if (visit !== this.visit) return;
+      this.dialog.close();
+      then?.();
+    };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      end();
+      return;
+    }
+    this.dialog.classList.add('leaving');
+    setTimeout(end, 420);
   }
 
   /** The last name used on this device. */

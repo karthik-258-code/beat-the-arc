@@ -213,7 +213,7 @@ export class Menu {
       holder.append(ball);
       this.paintBalls(holder);
       return holder;
-    }, (level) => this.pickLevel(level));
+    }, () => this.choice.place, (level) => this.pickLevel(level));
     this.root.append(this.map.dialog);
     this.dialog.addEventListener('close', () => {
       if (this.dialog.returnValue === 'play') this.play(false);

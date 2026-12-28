@@ -14,7 +14,7 @@ import { NO_UPGRADES } from '../sim/upgrades';
 import { sound } from '../sound/Sound';
 import { starPic } from '../theme/pictures';
 import { PLACES } from '../theme/places';
-import type { OnlineScores } from '../online/OnlineScores';
+import type { OnlineScores, Saved } from '../online/OnlineScores';
 import { boardsHtml, localLists } from './boards';
 import type { NameDialog } from './NameDialog';
 import { PartyFlow } from './PartyFlow';
@@ -28,6 +28,12 @@ const DEMO_BALLS = ['red', 'gold', 'magma', 'planet', 'disco', 'basket', 'marble
 function ordinal(n: number): string {
   const teen = n % 100 > 10 && n % 100 < 14;
   return n + ((!teen && ['', 'st', 'nd', 'rd'][n % 10]) || 'th');
+}
+
+function onlineText(answer: Saved, name: string): string {
+  if (typeof answer === 'number') return `Your best run is <b>${ordinal(answer)}</b> online.`;
+  if (answer === 'taken') return `Online, ${name} is someone else. Change your name on the start page.`;
+  return answer === 'offline' ? 'No internet, so it goes online later.' : 'It could not be saved online.';
 }
 
 const rivalName = ({ name }: Ghost) => (name === PRO ? 'the pro' : name || 'the best run');
@@ -57,7 +63,11 @@ export class Flow {
     private readonly online: OnlineScores, private readonly who: NameDialog,
   ) {
     menu.setPlayer(this.player);
-    this.party = new PartyFlow(game, { name: () => who.name, onLevel: () => menu.hide(), onLeave: () => this.toMenu() });
+    this.party = new PartyFlow(game, { 
+      name: () => who.name,
+      save: (level, { score, jumps, seconds }) => this.saveRoomScore(level, { name: who.name, score, jumps, seconds }),
+      onLevel: () => menu.hide(), onLeave: () => this.toMenu(),
+    });
     game.events.on('level-done', (run: LevelRun, timings: Timing[]) => (this.demo === null ? this.levelDone(run, timings) : this.nextDemo()));
     game.events.on('menu', (open?: string) => (this.party.active ? this.party.leave() : this.toMenu(open === 'levels')));
     for (const type of ['pointerdown', 'pointermove', 'keydown']) {
@@ -102,6 +112,7 @@ export class Flow {
     this.game.scene.stop('play');
     this.menu.show();
     if (map) this.menu.showMap();
+    // After the game played itself, the next player starts at the title.
     if (!this.who.name) this.who.open();
   }
 
@@ -209,13 +220,19 @@ export class Flow {
     show(localLists(board, level));
     const answer = await this.online.save(level, difficulty, score);
     const line = panel.querySelector('.places span');
-    if (line) {
-      line.innerHTML = typeof answer === 'number' ? `Your best run is <b>${ordinal(answer)}</b> online.`
-        : answer === 'taken' ? `Online, ${score.name} is someone else. Change your name on the start page.`
-          : answer === 'offline' ? 'No internet, so it goes online later.' : 'It could not be saved online.';
-    }
+    if (line) line.innerHTML = onlineText(answer, score.name);
     const lists = typeof answer === 'number' && await this.online.top(level);
     if (lists) show(lists);
+  }
+
+  /** Rooms show the whole path, so their scores go on the Easy boards. */
+  private async saveRoomScore(level: number, score: Score): Promise<string> {
+    const { board } = this;
+    board.reload();
+    const rank = board.rank(level, 'easy', score);
+    board.add(level, 'easy', score);
+    const online = onlineText(await this.online.save(level, 'easy', score), score.name);
+    return `Level ${level + 1}, Easy: ${rank ? `you are <b>${ordinal(rank)}</b> on this device. ` : ''}${online}`;
   }
 
   private openPanel(html: string): HTMLElement {

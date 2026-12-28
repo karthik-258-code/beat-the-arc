@@ -30,13 +30,19 @@ export class PartyFlow {
   private room: RoomInfo | null = null;
   private you = 0;
   private run: RemoteRun | null = null;
-  private results: { rows: PartyResult[]; members: Member[] } | null = null;
+  private results: { rows: PartyResult[]; members: Member[]; places: string } | null = null;
+  /** The level on the screen. The host may already have picked another. */
+  private level = 0;
   private choice!: GameChoice;
   /** A level is on the screen, so the lobby stays out of the way. */
   private inLevel = false;
   private pause = 0;
 
-  constructor(private readonly game: Phaser.Game, private readonly events: { name: () => string; onLevel: () => void; onLeave: () => void }) {
+  constructor(private readonly game: Phaser.Game, private readonly events: {
+    name: () => string; onLevel: () => void; onLeave: () => void;
+    /** Puts a finished level on the leaderboards. Answers with what to tell the player. */
+    save: (level: number, result: PartyResult) => Promise<string>;
+  }) {
     this.dialog.className = 'flow-panel party';
     this.dialog.setAttribute('aria-label', 'Play with others');
     document.body.append(this.dialog);
@@ -149,7 +155,8 @@ export class PartyFlow {
         break;
       case 'over':
         if (!this.inLevel) return;
-        this.results = { rows: message.results, members: this.playersNow };
+        this.results = { rows: message.results, members: this.playersNow, places: '' };
+        void this.save(this.results);
         this.pause = window.setTimeout(() => {
           this.inLevel = false;
           this.showLobby();
@@ -170,6 +177,7 @@ export class PartyFlow {
     this.playersNow = room.members;
     this.events.onLevel();
     sound.setPlace(room.place);
+    this.level = room.level;
     const level = LEVELS[room.level];
     this.run = new RemoteRun(level, this.you, SURFACES[room.place], this.link!.send);
     const setup: SceneSetup = {
@@ -178,6 +186,14 @@ export class PartyFlow {
       party: { run: this.run, members: room.members, emoji: (n) => this.link?.send({ t: 'emoji', n }) },
     };
     this.game.scene.start('play', setup);
+  }
+
+  private async save(results: NonNullable<PartyFlow['results']>): Promise<void> {
+    const mine = results.rows.find((row) => row.id === this.you);
+    if (!mine?.won || mine.score <= 0) return;
+    results.places = await this.events.save(this.level, mine);
+    const line = this.results === results && this.dialog.querySelector('.places');
+    if (line) line.innerHTML = results.places;
   }
 
   /** The waiting room. After a level it starts with who won. */
@@ -207,13 +223,14 @@ export class PartyFlow {
     (again ?? this.dialog.querySelector<HTMLElement>('[data-do=start]') ?? this.dialog.querySelector<HTMLElement>('button'))?.focus();
   }
 
-  private resultsHtml({ rows, members }: NonNullable<PartyFlow['results']>): string {
+  private resultsHtml({ rows, members, places: saved }: NonNullable<PartyFlow['results']>): string {
     const name = (id: number) => safe(members.find((m) => m.id === id)?.name ?? 'Gone');
     const best = rows[0];
     const title = !best?.won ? 'Nobody reached the star' : best.id === this.you ? 'You win' : `${name(best.id)} wins`;
     return `<h2>${best?.won ? starPic() : ''}${title}</h2>
       <ol class="results">${rows.map((r, i) => `<li${r.id === this.you ? ' class="mine"' : ''}><span>${places[i]}</span><b>${name(r.id)}</b>
-        <small>${r.won ? `${r.coins} coins, ${r.jumps} jumps` : 'no star'}</small><strong>${r.score}</strong></li>`).join('')}</ol>`;
+        <small>${r.won ? `${r.coins} coins, ${r.jumps} jumps` : 'no star'}</small><strong>${r.score}</strong></li>`).join('')}</ol>
+      <p class="places" aria-live="polite">${saved}</p>`;
   }
 
   private async copy(button: HTMLButtonElement): Promise<void> {

@@ -244,7 +244,6 @@
   .powers p { position: absolute; clip-path: inset(50%); }
   .story-map header { padding: 6px 14px; }
   .story-map h2 { font-size: 26px; }
-  .stop { scale: .8; }
   .menu-top { position: absolute; inset: 0 0 auto; z-index: 4; padding: 8px 14px 0; pointer-events: none; }
   .menu-top button { pointer-events: auto; min-width: 48px; padding: 2px; }
   .menu-top > div { display: grid; grid-template-columns: auto auto; gap: 2px; }
@@ -281,7 +280,7 @@
   .menu .play { min-height: 48px; font-size: 24px; }
 }
 
-/* The story map: a path through the stage, with a stop for each level. */
+/* The story map: a path that winds up through the stage, with a stop for each level. */
 .stars { display: flex; justify-content: center; }
 .stars i { width: 34px; }
 .stars i:nth-child(2) { margin-top: 7px; }
@@ -300,31 +299,48 @@
 .story-map h2 { margin: 0; font: 700 34px/1 var(--type); }
 .map-total { justify-self: end; display: flex; align-items: center; gap: 8px; font-size: 26px; white-space: nowrap; }
 .map-total .pic { width: 38px; }
-.trail { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.trail { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
 .land { position: relative; overflow: hidden; }
-.land svg:not(.pic) { position: absolute; inset: 0; }
-.land path[class] { fill: none; stroke-linecap: round; }
-.road-side { stroke: var(--line); stroke-width: 44px; }
-.road-top { stroke: #7b838a; stroke-width: 34px; }
-.road-top[data-open] { stroke: #f1dcae; }
-.road-line { stroke: #4e565d; stroke-width: 5px; stroke-dasharray: 3 19; }
-.road-line[data-open] { stroke: #a9803f; }
-.stop { position: absolute; width: 150px; margin: -48px 0 0 -75px; display: grid; justify-items: center; }
-.menu .stop button {
-  display: grid; place-items: center; width: 96px; height: 96px; padding: 0; border: 5px solid var(--line); border-radius: 50%; background: var(--go); color: var(--ball-ink);
-  font: 700 50px/1 var(--type); box-shadow: inset 0 4px 0 #fff8, inset 0 -8px 0 #0003, 0 0 0 5px #fff, 0 10px 14px 4px #0006; transition: transform .1s;
+/* The painted stage stands where the land ends. */
+.land .far { position: absolute; inset: 0 0 auto; height: 420px; background: var(--art) 50% 45% / cover; }
+.land .map-land { position: absolute; inset: 0; }
+.ridge { stroke: #0002; stroke-width: 10px; }
+.land path[class^='road'] { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.road-side { stroke: var(--line); stroke-width: 34px; }
+.road-ahead { stroke: #8d959b; stroke-width: 25px; }
+.road-dots { stroke: #fff; stroke-width: 11px; stroke-dasharray: .1 24; }
+.road-done { stroke: #fff; stroke-width: 25px; }
+.land path.road-stripes { stroke: var(--ball); stroke-width: 25px; stroke-dasharray: 15 15; stroke-linecap: butt; }
+.thing { position: absolute; pointer-events: none; }
+.thing svg { display: block; }
+.gate {
+  position: absolute; display: grid; justify-items: center; min-width: 190px; padding: 14px 16px 6px; transform: translate(-50%, -50%); border: 4px solid var(--line); border-radius: 8px;
+  background: repeating-conic-gradient(#14110f 0 25%, #fff 0 50%) 0 0 / 14px 14px repeat-x, linear-gradient(#6b757d, #353c42); box-shadow: 0 6px 0 var(--line), 0 14px 14px #0004; font-size: 24px; line-height: 1.15; white-space: nowrap;
 }
+.gate[data-open] { background: repeating-conic-gradient(#14110f 0 25%, #fff 0 50%) 0 0 / 14px 14px repeat-x, var(--go); color: var(--ball-ink); }
+.gate span { display: flex; align-items: center; gap: 5px; font-size: 18px; }
+.gate .pic { width: 20px; }
+/* Level buttons: thick glossy pucks lying on the path. */
+.stop { position: absolute; width: 150px; margin: -38px 0 0 -75px; display: grid; justify-items: center; }
+.menu .stop button {
+  position: relative; display: grid; place-items: center; width: 84px; height: 72px; padding: 0 0 4px; border: 4px solid var(--line); border-radius: 50%; background: var(--go); color: var(--ball-ink);
+  font: 700 40px/1 var(--type); box-shadow: inset 0 -5px 0 #0003, 0 0 0 4px #fff, 0 9px 0 4px color-mix(in srgb, var(--ball) 55%, #000), 0 9px 0 8px var(--line), 0 20px 12px 2px #0005; transition: transform .1s;
+}
+.stop button::before { content: ''; position: absolute; inset: 5px 14px auto; height: 20px; border-radius: 50%; background: linear-gradient(#fffc, #fff2); }
+.stop[data-full] button { box-shadow: inset 0 -5px 0 #0003, 0 0 0 4px #ffd34d, 0 9px 0 4px #a86a10, 0 9px 0 8px var(--line), 0 20px 12px 2px #0005; }
+.stop[data-here] button { animation: glow 1.1s ease-in-out infinite alternate; }
+@keyframes glow { to { box-shadow: inset 0 -5px 0 #0003, 0 0 0 9px #fff, 0 9px 0 9px color-mix(in srgb, var(--ball) 55%, #000), 0 9px 0 12px var(--line), 0 0 34px 16px #fffb; } }
 .menu .stop button:hover:enabled { transform: translateY(-3px); }
-.menu .stop button:active:enabled { transform: translateY(3px); }
-.menu .stop button:focus-visible { outline: 5px solid var(--line); outline-offset: 6px; }
-.menu .stop button:disabled { background: linear-gradient(#6b757d, #353c42); box-shadow: inset 0 3px 0 #fff4, 0 0 0 5px #9aa3aa, 0 8px 12px #0006; cursor: not-allowed; }
-.stop button .pic { width: 48px; }
-.stop .stars { margin-top: 6px; }
-.stop .stars i { width: 40px; }
-.stop small { margin-top: 14px; padding: 3px 12px; border-radius: 6px; background: rgb(18 21 25 / .82); font-size: 17px; white-space: nowrap; }
-.here { position: absolute; bottom: calc(100% - 6px); width: 54px; animation: hop 1.1s cubic-bezier(.3, 0, .6, 1) infinite alternate; }
+.menu .stop button:active:enabled { transform: translateY(6px); }
+.menu .stop button:focus-visible { outline: 5px solid var(--line); outline-offset: 12px; }
+.menu .stop button:disabled { background: linear-gradient(#98a1a8, #5b646b); color: #e3e7ea; box-shadow: inset 0 -5px 0 #0003, 0 0 0 4px #c3cad0, 0 9px 0 4px #434a50, 0 9px 0 8px var(--line), 0 20px 12px 2px #0004; cursor: not-allowed; }
+.stop .lock { position: absolute; right: -14px; bottom: -14px; width: 34px; }
+.stop .stars { position: relative; margin-top: 7px; }
+.stop .stars i { width: 32px; }
+.menu .to-ball { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); box-shadow: inset 0 2px 0 #fff4, 0 6px 14px #0008; }
+.here { position: absolute; z-index: 1; bottom: calc(100% - 4px); width: 54px; animation: hop 1.1s cubic-bezier(.3, 0, .6, 1) infinite alternate; }
 @keyframes hop { from { transform: translateY(0); animation-timing-function: cubic-bezier(.2, .7, .4, 1); } to { transform: translateY(-20px); } }
-.finish { position: absolute; left: 118px; top: -26px; width: 62px; }
+.finish { position: absolute; left: 116px; top: -34px; width: 58px; }
 
 /* In the game */
 .scenery { position: fixed; top: 0; left: 0; z-index: -1; max-width: none; pointer-events: none; }
@@ -439,6 +455,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .menu * { transition: none !important; }
-  .hud-lesson, .here { animation: none !important; }
+  .hud-lesson, .here, .stop button { animation: none !important; }
   .power-flash { display: none; }
 }

@@ -55,11 +55,16 @@ One big picture at a time. It scrolls with a finger, a mouse drag, the wheel, th
 
 ### Story map
 
-- Story opens a map: a path through the chosen stage with a stop for each level. The chosen ball waits at the farthest open level.
+- Story opens a map: a path that winds up through the chosen stage, with a button for each level. The idea comes from the map in Candy Crush Saga; all the pictures are our own.
+- The path is striped in the ball's color as far as the player has come, and dotted beyond.
+- Banners split the story into three parts: First bounces, The long road and To the summit. Each shows its stars.
+- The chosen ball waits at the farthest open level. When a new level opens, it hops along the path to it.
+- Trees, umbrellas, snowmen and so on stand beside the path, different for each stage (`src/theme/scenery.ts`).
+- When the player's level is out of sight, a button leads back to it.
 - Each level has three stars, one each for finishing it on Easy, Medium and Hard.
 - One star on a level, from any difficulty, opens the next level.
 - Stars are kept on the device. Levels in rooms with other players do not give stars.
-- With more levels than fit on the screen, the map scrolls.
+- The map scrolls up and down on every screen.
 
 ### Buying balls and stages
 
@@ -149,14 +154,14 @@ Levels are fixed and hand-made, so every player gets the same challenge. There a
 
 ### Usernames and leaderboards
 
-- The game asks for a username once on each device, before the start page can be used. The button under the coins changes it. The name goes on both leaderboards and in rooms.
+- The game opens on a title screen: the logo over the chosen stage, and a box for the username, with the last one filled in. Play leads to the start page. The button under the coins changes the name. The name goes on both leaderboards and in rooms.
 - After 45 seconds without a touch the name is asked again, with the last one filled in, so the next person at a booth can type their own.
 - **This device:** the ten best runs for each level and difficulty, kept in the browser. It works without internet and is what the second screen shows.
 - **Everyone:** the ten best players for each level and difficulty, kept in a Supabase database. Each player appears once, with their best run.
 - Runs finished without internet wait on the device and go online later.
 - There are no passwords. A name belongs to the device that took it first, which keeps a random secret. Clearing the browser's data loses the name.
 - The database tables are closed. The game can only call three functions, in `supabase/migrations`, which refuse scores no level allows. A person who studies the game could still send a made-up score within those limits.
-- Scores from rooms are not saved.
+- Scores from rooms are saved too, on the Easy boards, because rooms show the whole path.
 
 ### Beat the pro
 
@@ -246,6 +251,7 @@ The owner chose Phaser. Physics runs in Planck, which is separate from Phaser's 
 - Grass hills background: made with the Z-Image-Turbo model (Apache 2.0 license), seed 11, with this prompt: "Hand-painted gouache background for a 2D side-scrolling game, wide panorama of rolling green hills, layered soft meadows, small distant trees and a winding path, bright blue sky with a few soft brushed clouds, warm morning light, visible paint texture, calm lower third with simple hills, no characters, no text, no buildings, no frame"
 - All other backgrounds: painted by our own script, `tools/paint_places.py`.
 - Balls: painted by our own code, `src/theme/ballArt.ts`. Object pictures: drawn by our own code, `src/theme/pictures.ts`.
+- Logo and browser icon: drawn by our own script, `tools/make_logo.py`. A large copy is in `docs/logo.png`.
 - Lettering: Barlow Condensed (SIL Open Font License).
 - All effects and the seven songs: made by our own script, `tools/make_sounds.py`, which models how real objects ring, bounce and break. No recordings or samples are used.
 - Wind and rolling noise: made while the game runs, from the place and the ball's speed.
