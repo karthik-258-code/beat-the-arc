@@ -1,0 +1,32 @@
+.card-picture { display: grid; place-items: center; min-width: 0; }
+.card-picture canvas { display: block; width: 100%; height: auto; border-radius: 10px; box-shadow: 0 10px 26px #0009; }
+.card-code { display: grid; gap: 10px; align-content: center; text-align: center; }
+.card-code .qr { display: block; width: 100%; border-radius: 6px; }
+.flow-panel .card-code p, .booth .card-code p { margin: 0; }
+.card-dialog { margin: 0; width: min(660px, calc(100vw - 24px)); }
+.card-dialog::backdrop { background: rgb(8 10 14 / .72); }
+.card-view { display: grid; grid-template-columns: min(360px, (100dvh - 170px) * 2 / 3) minmax(150px, 210px); justify-content: center; gap: 28px; }
+/* A phone already has the card. */
+@media (hover: none) and (pointer: coarse) {
+  .card-view { grid-template-columns: min(100%, (100dvh - 150px) * 2 / 3); }
+  .card-view .card-code { display: none; }
+}
+@media (max-width: 560px) {
+  .card-view { grid-template-columns: min(100%, (100dvh - 170px) * 2 / 3); }
+  .card-view .card-code { display: none; }
+}
+
+.card-page {
+  position: fixed; inset: 0; overflow: auto; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 18px;
+  padding: 16px 16px max(18px, env(safe-area-inset-bottom)); background: linear-gradient(var(--panel), var(--panel-deep)); color: #fff; font: 600 20px/1.3 var(--type);
+}
+.card-page .card-picture { width: min(100%, (100dvh - 170px) * 2 / 3); flex: none; }
+.card-buttons { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 22px; }
+.card-page button { padding: .35em 1em; border: 4px solid var(--line); border-radius: 6px; background: var(--go); color: var(--ball-ink); font: 700 26px var(--type); cursor: pointer; }
+.card-page a { padding: 10px 4px; color: #fff; font-size: 22px; }
+.card-page :is(a, button):focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .card-page { flex-direction: row; gap: 30px; }
+  .card-page .card-picture { width: calc((100dvh - 34px) * 2 / 3); }
+  .card-buttons { flex-direction: column; }
+}

@@ -31,6 +31,20 @@
 .booth-next li { display: flex; align-items: center; gap: .4em; min-width: 0; white-space: nowrap; }
 .booth-more:empty { display: none; }
 
+/* A player card with its code. The code of the line is away, so nobody scans the wrong one. */
+.booth[data-state='result'][data-card] .booth-line { display: none; }
+.booth[data-state='result'][data-card] .booth-panel {
+  left: 50%; right: auto; translate: -50% -50%; width: auto; display: grid; grid-template: auto 1fr auto auto / 50vh 34vh; column-gap: 3vh; row-gap: 1.6vh; padding: 3vh;
+}
+.booth[data-card] .booth-panel :is(h1, .card-code, .booth-scores, .booth-call) { grid-column: 2; }
+.booth[data-card] .booth-panel h1 { font-size: 2em; }
+.booth[data-card] .card-picture { grid-area: 1 / 1 / 5 / 2; }
+.booth[data-card] .card-code { gap: 1vh; align-content: start; }
+.booth[data-card] .card-code .qr { width: 30vh; margin-inline: auto; }
+.booth[data-card] .card-code p { font-size: 1.15em; }
+/* The card needs the room, so only the best three and this player are listed. */
+.booth[data-card] .booth-scores li:nth-child(n + 4):not([data-mine]) { display: none; }
+
 /* While someone plays, only their game shows. In a race the code stays, small, so more people can get in line. */
 .booth[data-state='solo'] > *, .booth[data-state='race'] .booth-panel { display: none; }
 .booth[data-state='race'] .booth-line { top: auto; bottom: 2vh; right: 1.2vw; width: 13vw; gap: 1vh; padding: 1.2vh .8vw; }
@@ -57,7 +71,7 @@ body:has(> .booth:is([data-state='tag'], [data-state='result'], [data-state='rac
 .tag-picker svg { width: 2.4em; height: 2.4em; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .tag-picker .booth-go { margin-left: auto; }
 
-.hud[data-watch] :is(.hud-home, .hud-sound, .hud-powers, .hud-next, .hud-hint, .stat-level, .stat-coins, .stat-jumps, .stat-score) { display: none; }
+.hud[data-watch] :is(.hud-home, .hud-sound, .hud-powers, .hud-hint, .stat-level, .stat-coins, .stat-jumps, .stat-score) { display: none; }
 .hud[data-watch] .hud-info { padding: 6px 28px; font-size: clamp(28px, 3vw, 72px); }
 .hud[data-watch] .hud-players { left: 1.2vw; right: auto; top: 2vh; min-width: 17vw; font-size: clamp(18px, 1.7vw, 42px); }
 .hud[data-watch] .hud-players i { width: .9em; height: .9em; }
@@ -72,6 +86,8 @@ body:has(> .booth) .hud[data-demo] .hud-lesson { display: none; }
   .booth-line { top: auto; max-height: 34vh; display: grid; grid-template-columns: 30vh 1fr; column-gap: 3vw; align-content: center; }
   .booth-line .qr { grid-row: 1 / 5; width: 100%; }
   .booth-logo { width: min(60%, 22vh); }
+  .booth[data-state='result'][data-card] .booth-panel { top: 50%; max-height: 96vh; grid-template-columns: 50vw 34vw; column-gap: 3vw; padding: 2vw; }
+  .booth[data-card] .card-code .qr { width: 32vw; }
   .booth[data-state='race'] .booth-line { display: flex; left: auto; width: 24vw; }
 }
 

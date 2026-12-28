@@ -46,7 +46,7 @@ export function* rateRelease(run: LevelRun, angleDeg: number, dir: Dir, rising: 
 
 /** What is said about one jump. */
 export function timingText(timing: Timing): string {
-  if (timing === 0) return 'On target';
+  if (timing === 0) return 'Perfect jump';
   return `${Math.max(0.01, Math.abs(timing) / 1000).toFixed(2)} s ${timing < 0 ? 'early' : 'late'}`;
 }
 
@@ -54,7 +54,7 @@ export function timingText(timing: Timing): string {
 export function timingSummary(all: Timing[]): string {
   if (!all.length) return '';
   const misses = all.filter((t) => t !== 0);
-  const onTarget = `${all.length - misses.length} of ${all.length} releases on target`;
+  const onTarget = `${all.length - misses.length} of ${all.length} jumps were perfect`;
   if (!misses.length) return onTarget;
   const mean = misses.reduce((sum, t) => sum + t, 0) / misses.length;
   const size = misses.reduce((sum, t) => sum + Math.abs(t), 0) / misses.length;

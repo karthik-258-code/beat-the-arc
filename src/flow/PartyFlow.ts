@@ -1,4 +1,6 @@
 import type * as Phaser from 'phaser';
+import { arcDistance, type Card } from '../card/card';
+import { openCard } from '../card/showCard';
 import { LEVELS, PER_STAGE } from '../levels';
 import type { GameChoice } from '../menu/Menu';
 import {
@@ -83,6 +85,7 @@ export class PartyFlow {
     else if (act === 'create') this.connect(null);
     else if (act === 'start') this.link?.send({ t: 'start' });
     else if (act === 'copy') void this.copy(button);
+    else if (act === 'card' && this.card) openCard(this.card, this.room?.address);
     else if (this.room && (mode || level)) {
       const { room } = this;
       this.link?.send({ t: 'setup', mode: (mode as PartyMode) ?? room.mode, level: level ? Number(level) : room.level, place: room.place });
@@ -157,6 +160,7 @@ export class PartyFlow {
       case 'over':
         if (!this.inLevel) return;
         this.results = { rows: message.results, members: this.playersNow, places: '' };
+        this.card = this.makeCard(message.results);
         void this.save(this.results);
         this.pause = window.setTimeout(() => {
           this.inLevel = false;
@@ -169,6 +173,20 @@ export class PartyFlow {
   }
 
   private playersNow: Member[] = [];
+  /** The card of the level that just ended. */
+  private card: Card | null = null;
+
+  private makeCard(rows: PartyResult[]): Card | null {
+    const race = rows.findIndex((row) => row.id === this.you);
+    const mine = rows[race];
+    if (!mine?.won) return null;
+    const { arc } = (this.game.scene.getScene('play') as PlayScene).extras;
+    return {
+      name: this.playersNow.find((m) => m.id === this.you)?.name ?? '', ball: this.playersNow.find((m) => m.id === this.you)?.ball ?? 'red',
+      place: this.place, level: this.level, difficulty: 'easy', score: mine.score, coins: mine.coins, jumps: mine.jumps, seconds: mine.seconds,
+      perfect: 0, combo: 0, race: rows.length > 1 ? race + 1 : 0, distance: arcDistance(arc), arc,
+    };
+  }
 
   private begin(room: RoomInfo): void {
     clearTimeout(this.pause);
@@ -232,7 +250,8 @@ export class PartyFlow {
     return `<h2>${best?.won ? starPic() : ''}${title}</h2>
       <ol class="results">${rows.map((r, i) => `<li${r.id === this.you ? ' class="mine"' : ''}><span>${places[i]}</span><b>${name(r.id)}</b>
         <small>${r.won ? `${r.coins} coins, ${r.jumps} jumps` : 'no star'}</small><strong>${r.score}</strong></li>`).join('')}</ol>
-      <p class="places" aria-live="polite">${saved}</p>`;
+      <p class="places" aria-live="polite">${saved}</p>
+      ${this.card ? '<button type="button" class="quiet card-button" data-do="card">Player card</button>' : ''}`;
   }
 
   private async copy(button: HTMLButtonElement): Promise<void> {

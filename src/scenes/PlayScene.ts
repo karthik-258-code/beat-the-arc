@@ -1,6 +1,8 @@
 import * as Phaser from 'phaser';
 import { BallView } from './BallView';
 import { EmojiPicker } from './EmojiPicker';
+import { KeyPicker } from './KeyPicker';
+import { lessonHtml } from './lessons';
 import { GhostView } from './GhostView';
 import { LevelView, STAR_TAKE_SECONDS } from './LevelView';
 import { PartyView } from './PartyView';
@@ -9,20 +11,22 @@ import { PowerFx, reducedMotion } from './PowerFx';
 import { Scenery } from './Scenery';
 import type { RunLike, WorldLike } from './runLike';
 import { controls, type Action } from '../controls/Controls';
-import { testHill, type Level } from '../levels/testHill';
+import { practice } from '../levels/practice';
+import type { Level } from '../levels/testHill';
 import type { Member } from '../party/protocol';
 import type { RemoteRun } from '../party/RemoteRun';
 import { AutoPlayer, type Plan } from '../sim/autoPlayer';
 import { AimInput, type AimSource } from '../sim/aimInput';
+import { BestArc } from '../sim/bestArc';
+import { Combo } from '../sim/combo';
 import { BALL_RADIUS, PIXELS_PER_METER as PPM, type Dir, type Vec } from '../sim/constants';
 import type { Ghost } from '../sim/ghosts';
 import { dashes, visiblePath, type Difficulty } from '../sim/preview';
 import { frameRace } from '../sim/raceCamera';
-import { Tutorial, type TutorialStep } from '../sim/tutorial';
+import { COMBO_GOAL, Tutorial, type TutorialStep } from '../sim/tutorial';
 import { LevelRun, levelScore, type GoalLevel } from '../sim/levelRun';
 import { SURFACES, type Surface } from '../sim/surface';
 import { rateRelease, timingText, type Timing } from '../sim/timing';
-import { BallWorld } from '../sim/world';
 import { applyUpgrades, type UpgradeLevels } from '../sim/upgrades';
 import { sound } from '../sound/Sound';
 import { ballById, type BallId } from '../theme/balls';
@@ -35,13 +39,6 @@ import { placeById, type PlaceId, type PlaceStyle } from '../theme/places';
 /** At least this much of the world is shown each way, in meters. */
 const VIEW_HEIGHT = 14;
 const VIEW_WIDTH = 15;
-/** What the tutorial says at each step, for keys or mouse and for touch. */
-const lessons = (): Record<TutorialStep, { keys: string; touch: string }> => ({
-  hold: { keys: `Hold ${controls.label('right')} on the keyboard, or hold the mouse to the right of the ball`, touch: 'Hold your finger to the right of the ball' },
-  release: { keys: 'The line shows your angle. Let go to jump', touch: 'The line shows your angle. Lift your finger to jump' },
-  cancel: { keys: `Now hold again, then press ${controls.label('cancel')} to cancel`, touch: 'Now hold again, then tap a cross to cancel' },
-  done: { keys: 'You know everything you need', touch: 'You know everything you need' },
-});
 const STATS = [['level', 'Level'], ['coins', 'Coins'], ['jumps', 'Jumps'], ['time', 'Time'], ['score', 'Score']]
   .map(([id, name]) => `<span class="stat-${id}">${name} <b data-stat="${id}"></b></span>`).join('');
 const color = (hex: string) => parseInt(hex.slice(1), 16);
@@ -51,8 +48,15 @@ const TAP_MS = 250;
 const FINISH_PAUSE_MS = 1500;
 const TIME_UP_PAUSE_MS = 700;
 const TIMING_SHOWN_MS = 1600;
+/** How long a finished lesson is praised before the next one. */
+const PRAISE_MS = 1300;
+/** In the tutorial, coins come back this long after the first one was taken. */
+const REFILL_MS = 2500;
 /** Time in each frame for working out how well a jump was timed. */
 const RATING_BUDGET_MS = 4;
+
+/** More about a finished run, for the player card. */
+export type RunExtras = { combo: Combo; arc: Vec[] };
 
 export type PartySetup = {
   run: RemoteRun;
@@ -104,6 +108,10 @@ export class PlayScene extends Phaser.Scene {
   /** The last jump, while its timing is being worked out. */
   private rating: Generator<void, Timing | null> | null = null;
   private timings: Timing[] = [];
+  private combo = new Combo();
+  private bestArc = new BestArc();
+  /** Something was hit in this frame. A quick bounce can fall between two frames, or two messages from the server. */
+  private landed = false;
   private sim!: WorldLike;
   private aim!: AimInput;
   private difficulty: Difficulty = 'easy';
@@ -133,6 +141,11 @@ export class PlayScene extends Phaser.Scene {
   private surface!: Surface;
   private placeView!: PlaceView;
   private tutorial: Tutorial | null = null;
+  private lessonStep: TutorialStep = 'hold';
+  private praiseUntil = 0;
+  private lessonShown = '';
+  private keyPicker: KeyPicker | null = null;
+  private refillAt = 0;
   private scenery!: Scenery;
   private robot: { player: AutoPlayer; thinking: Generator<void, Plan> | null; plan: Plan | null } | null = null;
   /** What was already heard, to notice what is new. */
@@ -149,22 +162,27 @@ export class PlayScene extends Phaser.Scene {
     const { surface, ball } = applyUpgrades(setup.upgrades, SURFACES[setup.place]);
     this.surface = surface;
     this.tutorial = setup.level ? null : new Tutorial();
-    this.solo = setup.level && !setup.party ? new LevelRun(setup.level, surface, ball, setup.power) : null;
+    this.solo = setup.party ? null : new LevelRun(setup.level ?? practice, surface, ball, setup.level ? setup.power : undefined);
     this.run = setup.party?.run ?? this.solo;
-    this.level = this.run?.level ?? testHill;
+    this.level = this.run!.level;
     this.finished = false;
     this.watched = null;
     this.pressed = null;
     this.notice = null;
     this.rating = null;
     this.timings = [];
+    this.combo = new Combo();
+    this.bestArc = new BestArc();
+    this.lessonStep = 'hold';
+    this.lessonShown = '';
+    this.praiseUntil = this.refillAt = 0;
     this.robot = setup.demo && this.solo ? { player: new AutoPlayer(this.solo, surface), thinking: null, plan: null } : null;
     this.heard = { coins: 0, powerups: 0, bounceArmed: false, coinAt: 0, coinRow: 0 };
   }
 
   create(): void {
     this.scenery = new Scenery(this.place);
-    this.sim = this.run?.world ?? new BallWorld(testHill, this.surface);
+    this.sim = this.run!.world;
     this.aim = new AimInput();
     this.terrain = this.add.graphics();
     this.drawTerrain();
@@ -190,6 +208,8 @@ export class PlayScene extends Phaser.Scene {
       this.scale.off('resize', this.fitCamera, this);
       this.emojis?.remove();
       this.emojis = null;
+      this.keyPicker = null;
+      sound.setCombo(0);
       this.hud.remove();
       this.scenery.remove();
       sound.setRoll(0);
@@ -207,6 +227,7 @@ export class PlayScene extends Phaser.Scene {
     if (this.run && !this.finished) this.ghostView?.show(this.run.level.seconds - this.run.secondsLeft);
 
     const p = this.sim.drawPosition;
+    if (!this.finished && !this.watching) this.bestArc.update(p, this.sim.jumps, this.sim.touching || this.landed);
     this.ball.show(p, this.sim.rotation);
     if (this.setup.party) {
       this.ball.setVisible(!this.watching && !this.setup.party.run.mine?.gone);
@@ -227,21 +248,53 @@ export class PlayScene extends Phaser.Scene {
     if (swinging) this.tutorial?.on('aim');
     const touch = this.hud.hasAttribute('data-touch');
     this.hud.toggleAttribute('data-holding', holding);
-    this.hud.toggleAttribute('data-learned', this.tutorial?.step === 'done');
     const hint = this.setup.demo ? '' : this.hintText(holding, touch);
     // Compared as written: the browser may hand its own version back.
     if (hint !== this.hintShown) this.hint.innerHTML = this.hintShown = hint;
     this.showPowers();
     this.showStats();
-    if (this.tutorial) setText(this.lesson, lessons()[this.tutorial.step][touch ? 'touch' : 'keys']);
+    if (this.tutorial) this.teach(this.tutorial, touch);
     if (this.setup.teach) setText(this.lesson, touch && this.sim.jumps === 0 && !holding && !this.finished ? 'Hold the side you want to go to. Let go to jump.' : '');
     if (this.setup.demo) setText(this.lesson, touch ? 'Touch to play' : 'Press any key to play');
+  }
+
+  /** Shows the lesson, and hands out what it needs. */
+  private teach(tutorial: Tutorial, touch: boolean): void {
+    const now = performance.now();
+    const solo = this.solo!;
+    // A phone has no keys to choose.
+    if (tutorial.step === 'keys' && touch) tutorial.on('keys');
+    if (tutorial.step !== this.lessonStep) {
+      const done = this.lessonStep;
+      this.lessonStep = tutorial.step;
+      if (done !== 'hold' && done !== 'keys' && tutorial.step !== 'hold') {
+        this.praiseUntil = now + PRAISE_MS;
+        sound.play('pickup', { gain: 0.35 });
+      }
+    }
+    const praise = now < this.praiseUntil;
+    const { power } = tutorial;
+    const armed = (power === 'powerball' && this.sim.powerArmed) || (power === 'superBounce' && this.sim.bounceArmed);
+    if (power && !praise && !armed && !solo.count(power)) solo.give(power);
+    if (solo.taken.size && !this.refillAt) this.refillAt = now + REFILL_MS;
+    if (this.refillAt && now > this.refillAt && !this.rating) {
+      this.refillAt = 0;
+      solo.refill();
+      this.heard.coins = 0;
+    }
+    const html = lessonHtml(tutorial, touch, praise);
+    if (html !== this.lessonShown) this.lesson.innerHTML = this.lessonShown = html;
+    this.keyPicker!.show(tutorial.step === 'keys' && !praise);
   }
 
   private playSounds(smashed: number): void {
     const { run, heard } = this;
     const hit = this.sim.takeImpact();
-    if (heard.bounceArmed && !this.sim.bounceArmed) sound.play('spring', { gain: 0.8 });
+    this.landed = hit > 0.5;
+    if (heard.bounceArmed && !this.sim.bounceArmed) {
+      sound.play('spring', { gain: 0.8 });
+      this.tutorial?.on('superBounce');
+    }
     heard.bounceArmed = this.sim.bounceArmed;
     if (hit > 1.2) {
       this.placeView.land(this.sim.drawPosition, hit);
@@ -314,14 +367,28 @@ export class PlayScene extends Phaser.Scene {
         this.rating = null;
         if (value === null) return;
         this.timings.push(value);
-        if (!this.finished) this.notice = { text: timingText(value), until: performance.now() + TIMING_SHOWN_MS };
+        this.combo.add(value);
+        this.showCombo(value);
       }
       if (performance.now() - start >= budgetMs) return;
     }
   }
 
+  /** Perfect jumps in a row make the ball glow and the music brighter. They do not change the score. */
+  private showCombo(timing: Timing): void {
+    const { row } = this.combo;
+    this.fx.setCombo(row);
+    sound.setCombo(row);
+    if (this.finished) return;
+    this.notice = { text: row > 1 ? `Perfect jump. Combo ${row}` : timingText(timing), until: performance.now() + TIMING_SHOWN_MS };
+    if (timing === 0) this.fx.perfect(this.sim.drawPosition, row);
+    if (row >= COMBO_GOAL) this.tutorial?.on('combo');
+  }
+
   private jump(angleDeg: number, dir: Dir): boolean {
+    const powered = this.sim.powerArmed;
     if (!this.sim.jump(angleDeg, dir)) return false;
+    if (powered) this.tutorial?.on('powerball');
     sound.play('jump', { gain: 0.4 });
     return true;
   }
@@ -337,13 +404,14 @@ export class PlayScene extends Phaser.Scene {
       const waiting = this.partyHint(this.setup.party);
       if (waiting) return waiting;
     }
-    const starting = this.run && this.sim.jumps === 0 && !this.finished && !touch;
+    if (this.combo.row > 1 && !this.finished) return `Combo ${this.combo.row}`;
+    const starting = !this.tutorial && this.sim.jumps === 0 && !this.finished && !touch;
     return starting ? `Hold ${key('left')} or ${key('right')} to aim, let go to jump` : '';
   }
 
   private showStats(): void {
     const { run, setup } = this;
-    if (!run) {
+    if (!run || this.tutorial) {
       setText(this.info, `Jumps ${this.sim.jumps}`);
       return;
     }
@@ -387,6 +455,8 @@ export class PlayScene extends Phaser.Scene {
       // In a room the server says when it worked.
       if (!this.setup.party) this.showPower(id, this.sim.drawPosition, from);
       sound.play(POWER_SOUNDS[id], { gain: 0.5, rate: id === 'double' ? 1.2 : 1 });
+      // The other two count when they go off.
+      if (id !== 'powerball' && id !== 'superBounce') this.tutorial?.on(id);
       return;
     }
     this.notice = { text: POWERUPS[id].whyNot, until: performance.now() + 1800 };
@@ -447,7 +517,12 @@ export class PlayScene extends Phaser.Scene {
     }
     // The server says when everyone is done.
     if (!this.solo) return;
-    this.time.delayedCall(won ? FINISH_PAUSE_MS : TIME_UP_PAUSE_MS, () => this.game.events.emit('level-done', this.solo, this.timings));
+    this.time.delayedCall(won ? FINISH_PAUSE_MS : TIME_UP_PAUSE_MS, () => this.game.events.emit('level-done', this.solo, this.timings, this.extras));
+  }
+
+  /** For the player card. */
+  get extras(): RunExtras {
+    return { combo: this.combo, arc: this.bestArc.path };
   }
 
   /** The player chose to cancel, unlike losing focus. */
@@ -459,7 +534,7 @@ export class PlayScene extends Phaser.Scene {
 
   private addInput(): void {
     const start = (source: AimSource, dir: Dir) => {
-      if (this.finished || this.setup.demo || this.watching) return;
+      if (this.finished || this.setup.demo || this.watching || this.tutorial?.step === 'keys') return;
       this.pressed = { at: performance.now(), dir, inAir: !this.sim.canJump() };
       this.aim.press(source, dir);
     };
@@ -475,6 +550,7 @@ export class PlayScene extends Phaser.Scene {
       } else if (pressed?.inAir && performance.now() - pressed.at < TAP_MS) {
         if (this.run?.doubleJump(pressed.dir)) {
           sound.play('jump', { gain: 0.5, rate: 1.2 });
+          this.tutorial?.on('double');
           if (!this.setup.party) this.showPower('double', this.sim.drawPosition, this.sim.drawPosition);
         }
       }
@@ -667,14 +743,13 @@ export class PlayScene extends Phaser.Scene {
     this.hud.className = 'hud';
     this.hud.innerHTML = `
       <div class="hud-top">
-        <div class="hud-info">${this.run ? STATS : ''}</div>
+        <div class="hud-info">${this.tutorial ? '' : STATS}</div>
         ${this.windBadge()}
         <div class="hud-hint"></div>
       </div>
       <div class="hud-lesson" aria-live="polite"></div>
       <button type="button" class="hud-home">Menu</button>
       <button type="button" class="hud-sound"></button>
-      <button type="button" class="hud-next">Choose a level</button>
       <ol class="hud-players"></ol>
       <div class="hud-powers" data-side="${this.setup.side}"></div>`;
     // Until the first press, guess from the device. After that, follow what the player uses.
@@ -696,8 +771,19 @@ export class PlayScene extends Phaser.Scene {
       const button = (event.target as HTMLElement).closest<HTMLElement>('[data-power]');
       if (button) this.usePower(button.dataset.power as PowerupId);
     });
+    if (this.tutorial) {
+      const { tutorial } = this;
+      this.hud.toggleAttribute('data-tutorial', true);
+      this.lesson.addEventListener('click', (event) => {
+        const button = (event.target as HTMLElement).closest('button');
+        if (button?.hasAttribute('data-skip')) tutorial.skip();
+        else if (button) this.game.events.emit('menu', 'levels');
+      });
+      // The names of the keys are on the power buttons too, so draw those again.
+      this.keyPicker = new KeyPicker(() => (this.powersShown = ''), () => tutorial.on('keys'));
+      this.hud.append(this.keyPicker.root);
+    }
     this.hud.querySelector('.hud-home')!.addEventListener('click', () => this.game.events.emit('menu'));
-    this.hud.querySelector('.hud-next')!.addEventListener('click', () => this.game.events.emit('menu', 'levels'));
   }
 }
 

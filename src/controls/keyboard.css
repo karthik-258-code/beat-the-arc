@@ -1,0 +1,14 @@
+.keyboard { display: grid; gap: 4px; align-content: center; justify-items: start; }
+.keyboard > span { display: flex; gap: 4px; }
+.keyboard > span:nth-child(2) { margin-left: 10px; }
+.keyboard > span:nth-child(3) { margin-left: 18px; }
+.keyboard > span:nth-child(4) { margin-left: 28px; }
+.keyboard > span > span {
+  position: relative; box-sizing: border-box; min-width: 34px; height: 36px; padding: 1px 6px; border-radius: 5px;
+  background: #8d979e; color: #20262b; font: 700 15px/1.1 var(--type); text-align: left; box-shadow: 0 3px 0 #4b545b; opacity: .5;
+}
+.keyboard > span > [data-on] { background: var(--power); color: #fff; opacity: 1; box-shadow: 0 3px 0 color-mix(in srgb, var(--power) 55%, #000); }
+.keyboard svg { position: absolute; right: 3px; bottom: 3px; }
+.key-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: 17px; }
+.key-legend li { display: flex; align-items: center; gap: 6px; }
+.key-legend i { display: grid; place-items: center; width: 23px; height: 23px; border-radius: 5px; background: var(--power); color: #fff; }

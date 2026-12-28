@@ -70,9 +70,9 @@ test('the line is known to rise and fall', () => {
 });
 
 test('timing in words', () => {
-  expect([0, -84, 126, -2].map(timingText)).toEqual(['On target', '0.08 s early', '0.13 s late', '0.01 s early']);
+  expect([0, -84, 126, -2].map(timingText)).toEqual(['Perfect jump', '0.08 s early', '0.13 s late', '0.01 s early']);
   expect(timingSummary([])).toBe('');
-  expect(timingSummary([0, 0])).toBe('2 of 2 releases on target');
-  expect(timingSummary([0, -100, -60])).toBe('1 of 3 releases on target. Misses were off by 0.08 s, mostly early');
-  expect(timingSummary([100, -100])).toBe('0 of 2 releases on target. Misses were off by 0.10 s');
+  expect(timingSummary([0, 0])).toBe('2 of 2 jumps were perfect');
+  expect(timingSummary([0, -100, -60])).toBe('1 of 3 jumps were perfect. Misses were off by 0.08 s, mostly early');
+  expect(timingSummary([100, -100])).toBe('0 of 2 jumps were perfect. Misses were off by 0.10 s');
 });

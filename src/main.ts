@@ -4,6 +4,7 @@ import './menu/menu.css';
 import * as Phaser from 'phaser';
 import { Booth, boothLevel } from './booth/Booth';
 import { RacePhone } from './booth/RacePhone';
+import { showCardPage } from './card/CardPage';
 import { showBoardWindow } from './flow/boards';
 import { Flow } from './flow/Flow';
 import { NameDialog } from './flow/NameDialog';
@@ -30,6 +31,7 @@ const ghosts = new Ghosts(storage, proRuns);
 
 const address = new URLSearchParams(location.search);
 if (address.has('board')) showBoardWindow(board, ghosts);
+else if (address.has('card')) showCardPage(location.hash.slice(1));
 else if (address.has('booth')) new Booth(openGame(), board, ghosts, boothLevel(address.get('booth')!));
 else if (address.has('play')) new RacePhone(openGame(), storage, address.get('play')!);
 else startGame();

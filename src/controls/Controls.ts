@@ -2,7 +2,7 @@ import type { StoreLike } from '../sim/leaderboard';
 import type { PowerupId } from '../sim/powerups';
 
 export type Action = 'left' | 'right' | 'cancel' | 'sound' | PowerupId;
-type Keys = Record<Action, string>;
+export type Keys = Record<Action, string>;
 
 const STORE_KEY = 'ball-game.keys.v1';
 
@@ -12,6 +12,19 @@ const DEFAULTS: Keys = {
   powerball: 'Digit1', double: 'Digit2', rewind: 'Digit3', superBounce: 'Digit4', superSpeed: 'Digit5',
   cancel: 'Escape', sound: 'KeyM',
 };
+/** Whole sets of keys to pick from. */
+export const LAYOUTS: { id: string; name: string; about: string; keys: Keys }[] = [
+  { id: 'numbers', name: 'Number keys', about: 'Letters jump, numbers use powers', keys: DEFAULTS },
+  {
+    id: 'wasd', name: 'Around WASD', about: 'Everything under one hand',
+    // Up is another jump, down is a bounce, and back is on the left.
+    keys: { left: 'KeyA', right: 'KeyD', double: 'KeyW', superBounce: 'KeyS', rewind: 'KeyQ', powerball: 'KeyE', superSpeed: 'KeyC', cancel: 'KeyX', sound: 'KeyM' },
+  },
+  {
+    id: 'arrows', name: 'Two hands', about: 'Arrows jump, letters use powers',
+    keys: { left: 'ArrowLeft', right: 'ArrowRight', double: 'KeyW', superBounce: 'KeyS', rewind: 'KeyQ', powerball: 'KeyE', superSpeed: 'KeyD', cancel: 'Space', sound: 'KeyM' },
+  },
+];
 export const ACTIONS = Object.keys(DEFAULTS) as Action[];
 
 /** These keep working after a change, unless the player gives the key another job. */
@@ -60,6 +73,17 @@ export class Controls {
     this.keys[action] = key;
     this.save();
     return other ? 'swapped' : 'set';
+  }
+
+  /** Changes all keys to one of the sets. */
+  use(layout: string): void {
+    this.keys = { ...LAYOUTS.find((l) => l.id === layout)!.keys };
+    this.save();
+  }
+
+  /** The set in use, or null when the player has made their own. */
+  get layout(): string | null {
+    return LAYOUTS.find((l) => ACTIONS.every((a) => l.keys[a] === this.keys[a]))?.id ?? null;
   }
 
   reset(): void {

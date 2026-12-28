@@ -19,6 +19,8 @@ const AIR: Record<PlaceId, { bright: number; roll: number; wind: number; pitch: 
 };
 const MUTE_KEY = 'ball-game.muted.v1';
 const MUSIC_LEVEL = 0.32;
+/** Half steps above the first note, along a cheerful scale. */
+const COMBO_NOTES = [0, 2, 4, 7, 9, 12];
 
 type Options = { gain?: number; rate?: number; delay?: number };
 
@@ -31,6 +33,8 @@ class Sound {
   private context: AudioContext | null = null;
   private master!: GainNode;
   private musicBus!: GainNode;
+  /** Lifts the high notes of the music during a combo. */
+  private shine!: BiquadFilterNode;
   private readonly buffers = new Map<string, Promise<AudioBuffer>>();
   private readonly lastTake = new Map<string, number>();
   private readonly buttons = new Set<HTMLButtonElement>();
@@ -106,6 +110,16 @@ class Sound {
     }).catch(() => {});
   }
 
+  /** Perfect jumps in a row: each plays a higher note, and the music gets louder and brighter. */
+  setCombo(row: number): void {
+    if (row) this.play('pickup', { gain: 0.32, rate: 2 ** (COMBO_NOTES[Math.min(row, COMBO_NOTES.length) - 1] / 12) });
+    if (!this.context) return;
+    const now = this.context.currentTime;
+    const lift = Math.max(0, Math.min(6, row) - 1);
+    this.musicBus.gain.setTargetAtTime(MUSIC_LEVEL * (1 + lift * 0.12), now, 0.25);
+    this.shine.gain.setTargetAtTime(lift * 1.6, now, 0.25);
+  }
+
   /** The song and air of a place. */
   setPlace(place: PlaceId): void {
     this.place = place;
@@ -136,7 +150,10 @@ class Sound {
     this.master.connect(limit).connect(context.destination);
     this.musicBus = context.createGain();
     this.musicBus.gain.value = MUSIC_LEVEL;
-    this.musicBus.connect(this.master);
+    this.shine = context.createBiquadFilter();
+    this.shine.type = 'highshelf';
+    this.shine.frequency.value = 2200;
+    this.musicBus.connect(this.shine).connect(this.master);
     this.roll = this.noise(0.9);
     this.breeze = this.noise(0.5);
     for (const name of URLS.keys()) if (!name.startsWith('music-')) void this.load(name).catch(() => {});

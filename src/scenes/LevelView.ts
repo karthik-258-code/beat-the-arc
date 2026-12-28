@@ -111,6 +111,11 @@ export class LevelView {
   /** Bobs the items still in the level, and lifts away the ones just collected. */
   private float(images: Phaser.GameObjects.Image[], at: Vec[], taken: Set<number>, reach: number, sparks: number): void {
     images.forEach((image, i) => {
+      if (!image.active && !taken.has(i)) {
+        // It was put back.
+        this.scene.tweens.killTweensOf(image);
+        image.setActive(true).setAlpha(1);
+      }
       if (!image.active) return;
       image.y = -(at[i].y + Math.sin(this.time * 3 + i) * reach) * PPM;
       if (!taken.has(i)) return;

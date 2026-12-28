@@ -44,6 +44,7 @@ export class PowerFx {
   private sinceEcho = 0;
   private wasPowered = false;
   private wasBouncy = false;
+  private combo = 0;
 
   /** `skin` is the texture of this ball, for the copies it leaves behind. */
   constructor(private readonly scene: Phaser.Scene, private readonly skin: string, private readonly shake: (strength: number) => void = () => {}) {
@@ -84,6 +85,19 @@ export class PowerFx {
     }
   }
 
+  /** From two perfect jumps in a row, the ball glows more with each one. */
+  setCombo(row: number): void {
+    this.combo = row > 1 ? Math.min(6, row) : 0;
+  }
+
+  /** The moment a perfect jump leaves the ground. */
+  perfect(at: Vec, row: number): void {
+    const { x, y } = pixels(at);
+    this.ring(x, y, 0xffe27a, 2.2 + Math.min(6, row) * 0.5);
+    if (row > 1) this.ring(x, y + R, 0xffffff, 3 + Math.min(6, row) * 0.5, 0.35);
+    this.bits.superSpeed.explode((this.calm ? 4 : 10) + Math.min(6, row) * 4, x, y);
+  }
+
   /** Called every frame with how the ball stands. */
   update(deltaMs: number, at: Vec, velocity: Vec, powered: boolean, bouncy: boolean, visible = true): void {
     const dt = Math.min(deltaMs, 50) / 1000;
@@ -108,11 +122,12 @@ export class PowerFx {
     if (powered || this.burning > 0) this.flames(x, y, velocity, powered);
     if (bouncy) this.coil(x, y);
     if (this.rushing > 0) this.streaks(x, y, velocity, speed);
-    const lit = powered || this.burning > 0 ? 0xff7a22 : bouncy ? 0x37e08a : this.rushing > 0 ? 0xffa646 : null;
+    const lit = powered || this.burning > 0 ? 0xff7a22 : bouncy ? 0x37e08a : this.rushing > 0 ? 0xffa646 : this.combo ? 0xffd23f : null;
     this.glow.setVisible(lit !== null);
     if (lit !== null) {
       const pulse = this.calm ? 1 : 1 + Math.sin(this.time * 11) * 0.12;
-      this.glow.setPosition(x, y).setTint(lit).setAlpha(0.8).setDisplaySize(R * 6.5 * pulse, R * 6.5 * pulse);
+      const size = R * (6.5 + this.combo * 0.6) * pulse;
+      this.glow.setPosition(x, y).setTint(lit).setAlpha(0.8).setDisplaySize(size, size);
     }
     if (this.burning > 0 || this.rushing > 0) this.leaveEchoes(dt, x, y);
   }

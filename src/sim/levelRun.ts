@@ -52,6 +52,15 @@ export class LevelRun {
     return this.held.get(id) ?? 0;
   }
 
+  give(id: PowerupId): void {
+    this.held.set(id, this.count(id) + 1);
+  }
+
+  /** Puts all coins back, for practice. */
+  refill(): void {
+    this.taken.clear();
+  }
+
   /** Uses one held power. Returns false, and keeps it, when it would do nothing now. */
   use(id: PowerupId): boolean {
     if (this.status !== 'playing' || !this.count(id)) return false;

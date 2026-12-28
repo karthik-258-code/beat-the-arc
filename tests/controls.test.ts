@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ACTIONS, Controls, keyLabel } from '../src/controls/Controls';
+import { ACTIONS, Controls, keyLabel, LAYOUTS } from '../src/controls/Controls';
 
 function memory(start: Record<string, string> = {}) {
   const data = new Map(Object.entries(start));
@@ -77,4 +77,25 @@ test('works when storage is blocked', () => {
 
 test('keys have short names', () => {
   expect(['KeyA', 'Digit1', 'Space', 'ArrowLeft', 'Escape'].map(keyLabel)).toEqual(['A', '1', 'Space', '←', 'Esc']);
+});
+
+test('a whole set of keys can be chosen, kept and changed further', () => {
+  const store = memory();
+  const c = new Controls(store);
+  expect(c.layout).toBe('numbers');
+  c.use('wasd');
+  expect(['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyQ', 'KeyE', 'KeyC', 'KeyX', 'Escape'].map((k) => c.actionFor(k)))
+    .toEqual(['left', 'right', 'double', 'superBounce', 'rewind', 'powerball', 'superSpeed', 'cancel', 'cancel']);
+  expect(new Controls(store).layout).toBe('wasd');
+  c.set('rewind', 'KeyR');
+  expect(c.layout).toBeNull();
+});
+
+test('every set gives each action its own key', () => {
+  for (const { id, keys } of LAYOUTS) {
+    expect(new Set(Object.values(keys)).size, id).toBe(ACTIONS.length);
+    const store = memory();
+    new Controls(store).use(id);
+    expect(new Controls(store).layout).toBe(id);
+  }
 });

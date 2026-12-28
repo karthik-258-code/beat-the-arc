@@ -1,6 +1,8 @@
 import './booth.css';
 import '../flow/flow.css';
 import type * as Phaser from 'phaser';
+import { arcDistance, type Card } from '../card/card';
+import { openCard } from '../card/showCard';
 import logo from '../assets/art/logo.webp';
 import { LEVELS } from '../levels';
 import { PartyLink } from '../party/PartyLink';
@@ -37,6 +39,9 @@ export class RacePhone {
   private race: { run: RemoteRun; members: Member[] } | null = null;
   private last: { rows: PartyResult[]; members: Member[] } | null = null;
   private pause = 0;
+  private card: Card | null = null;
+  /** The big screen already picks the next level while this result shows. */
+  private raced: Pick<Card, 'place' | 'level'> = { place: 'grass', level: 0 };
   private awake: WakeLockSentinel | null = null;
 
   constructor(private readonly game: Phaser.Game, private readonly store: StoreLike, code: string) {
@@ -150,6 +155,7 @@ export class RacePhone {
         const { race } = this;
         if (!race) return;
         this.last = { rows: message.results, members: race.members };
+        this.card = this.makeCard(message.results, race.members);
         this.pause = window.setTimeout(() => {
           this.race = null;
           this.game.scene.stop('play');
@@ -162,12 +168,26 @@ export class RacePhone {
     }
   }
 
+  private makeCard(rows: PartyResult[], members: Member[]): Card | null {
+    const race = rows.findIndex((row) => row.id === this.you);
+    const mine = rows[race];
+    if (!mine?.won) return null;
+    const { arc } = (this.game.scene.getScene('play') as PlayScene).extras;
+    return {
+      name: members.find((m) => m.id === this.you)?.name ?? '', ball: this.ball, ...this.raced, difficulty: 'easy', score: mine.score, coins: mine.coins,
+      jumps: mine.jumps, seconds: mine.seconds, perfect: 0, combo: 0, race: rows.length > 1 ? race + 1 : 0, distance: arcDistance(arc), arc,
+    };
+  }
+
   private begin(room: RoomInfo): void {
     clearTimeout(this.pause);
     this.room = room;
     this.last = null;
     this.root.hidden = true;
     const { place, level } = room;
+    this.raced = { place, level };
+    // The same place in two races still needs new words.
+    this.root.querySelector('.race-last')?.removeAttribute('data-shown');
     const members = room.members.filter((m) => room.playing.includes(m.id));
     const run = new RemoteRun(LEVELS[place][level], this.you, SURFACES[place], this.link!.send);
     this.race = { run, members };
@@ -193,7 +213,7 @@ export class RacePhone {
     this.root.hidden = false;
     if (!this.root.querySelector('.race-wait')) {
       this.root.innerHTML = '<section class="race-wait"><div class="race-last"></div><p class="race-place" aria-live="polite"></p><p class="race-count"></p><p class="race-status"></p><button type="button" class="booth-quiet">Leave the line</button></section>';
-      this.root.querySelector('button')!.addEventListener('click', () => this.leave());
+      this.root.querySelector('.race-wait > button')!.addEventListener('click', () => this.leave());
     }
     const put = (where: string, text: string) => {
       const element = this.root.querySelector(where)!;
@@ -205,7 +225,8 @@ export class RacePhone {
       result.dataset.shown = String(mine);
       const row = last?.rows[mine];
       result.innerHTML = row ? `<h1>${row.won ? starPic() : ''}${mine === 0 && row.won ? 'You win' : `You came ${['1st', '2nd', '3rd', '4th', '5th', '6th'][mine]}`}</h1>
-        <p>${row.won ? `${row.score} points, ${row.coins} coins, ${row.jumps} jumps` : 'You did not reach the star this time.'}</p>` : '';
+        <p>${row.won ? `${row.score} points, ${row.coins} coins, ${row.jumps} jumps` : 'You did not reach the star this time.'}</p>${this.card ? '<button type="button" class="booth-quiet" data-card>Player card</button>' : ''}` : '';
+      result.querySelector('[data-card]')?.addEventListener('click', () => this.card && openCard(this.card));
     }
     put('.race-place', next ? 'You are in the next race' : `${ahead} people are ahead of you`);
     put('.race-count', next && seconds !== null ? String(seconds) : '');

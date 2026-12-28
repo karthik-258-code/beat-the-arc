@@ -1,11 +1,13 @@
 import './booth.css';
 import type * as Phaser from 'phaser';
+import { arcDistance, type Card } from '../card/card';
+import { cardHtml, fillCard } from '../card/showCard';
 import logo from '../assets/art/logo.webp';
 import { levelId, LEVELS, PER_STAGE } from '../levels';
 import { PartyLink } from '../party/PartyLink';
 import { MAX_PLAYERS, type Member, type RoomInfo, type ServerMessage, type Setup } from '../party/protocol';
 import { RemoteRun } from '../party/RemoteRun';
-import type { PlayScene, SceneSetup } from '../scenes/PlayScene';
+import type { PlayScene, RunExtras, SceneSetup } from '../scenes/PlayScene';
 import { PRO, type Ghosts } from '../sim/ghosts';
 import type { Leaderboard, Score } from '../sim/leaderboard';
 import type { LevelRun } from '../sim/levelRun';
@@ -25,6 +27,9 @@ import { EMPTY_TAG, TagPicker } from './TagPicker';
 const LEFT_MS = 15_000;
 const TAG_MS = 30_000;
 const RESULT_MS = 14_000;
+/** With a card there is a code to scan, so it stays longer. The next race waits for the first part of that. */
+const CARD_MS = 30_000;
+const CARD_HOLD_MS = 12_000;
 const RACE_RESULT_MS = 10_000;
 /** The last press of the game must not also close its result. */
 const PRESS_GUARD_MS = 900;
@@ -62,6 +67,9 @@ export class Booth {
   private since = performance.now();
   private tag: TagPicker | null = null;
   private lineShown = '';
+  private hasCard = false;
+  /** The next race was told to go on while the card still shows. */
+  private released = false;
 
   constructor(
     private readonly game: Phaser.Game, private readonly board: Leaderboard, private readonly ghosts: Ghosts,
@@ -79,7 +87,7 @@ export class Booth {
     // Not click: the game stops touches from becoming clicks.
     addEventListener('pointerup', () => this.press());
     addEventListener('keydown', (event) => this.key(event));
-    game.events.on('level-done', (run: LevelRun) => this.levelDone(run));
+    game.events.on('level-done', (run: LevelRun, _timings: unknown, extras: RunExtras) => this.levelDone(run, extras));
     game.events.on('menu', () => this.idle());
     setInterval(() => this.tick(), 250);
     this.connect();
@@ -101,13 +109,21 @@ export class Booth {
     return !this.lineFirst || !this.waiting.length;
   }
 
-  private to(state: State): void {
+  private to(state: State, card = false): void {
     this.state = state;
     this.since = performance.now();
     this.root.dataset.state = state;
+    this.hasCard = card;
+    this.released = false;
+    this.root.toggleAttribute('data-card', card);
     this.tag = null;
     this.lineShown = '';
-    this.link?.send({ t: 'hold', on: state === 'solo' || state === 'tag' });
+    this.link?.send({ t: 'hold', on: this.holding });
+  }
+
+  /** The next race waits while someone plays here or scans their card. */
+  private get holding(): boolean {
+    return this.state === 'solo' || this.state === 'tag' || (this.hasCard && performance.now() - this.since < CARD_HOLD_MS);
   }
 
   /** Any key or touch means "go on" while no game is running. */
@@ -134,8 +150,12 @@ export class Booth {
     const quiet = now - Math.max(this.lastTouch, this.since);
     if (this.state === 'solo' && quiet > LEFT_MS) this.idle();
     else if (this.state === 'tag' && quiet > TAG_MS) this.idle();
-    else if (this.state === 'result' && quiet > RESULT_MS) this.idle();
+    else if (this.state === 'result' && quiet > (this.hasCard ? CARD_MS : RESULT_MS)) this.idle();
     else if (this.state === 'raceResult' && now - this.since > RACE_RESULT_MS) this.idle();
+    if (this.hasCard && !this.released && !this.holding) {
+      this.released = true;
+      this.link?.send({ t: 'hold', on: false });
+    }
     this.showLine();
   }
 
@@ -189,7 +209,7 @@ export class Booth {
     this.start(place, level, { ghost: this.ghosts.best(this.id, 'easy'), teach: true });
   }
 
-  private levelDone(run: LevelRun): void {
+  private levelDone(run: LevelRun, { combo, arc }: RunExtras): void {
     if (this.state === 'idle') {
       this.demoTimer = window.setTimeout(() => this.showDemo(), DEMO_PAUSE_MS);
       return;
@@ -211,13 +231,21 @@ export class Booth {
       const named = { ...score, name };
       this.board.add(this.id, 'easy', named);
       this.ghosts.offer(this.id, 'easy', { ...named, track: run.track });
-      this.showResult(rank === 1 ? `${name} leads` : `${name} is number ${rank}`, named);
+      this.showResult(rank === 1 ? `${name} leads` : `${name} is number ${rank}`, named, {
+        ...named, ...this.solo, ball: 'red', difficulty: 'easy', coins: run.coins, perfect: combo.perfect, combo: combo.best, race: 0,
+        distance: arcDistance(arc), arc,
+      });
     });
     this.panel.append(this.tag.root);
   }
 
-  private showResult(title: string, score: Score | null): void {
-    this.to('result');
+  private showResult(title: string, score: Score | null, card?: Card): void {
+    this.to('result', !!card);
+    if (card) {
+      this.panel.innerHTML = `<h1>${starPic()}${title}</h1>${cardHtml(card, this.room?.address ?? location.origin)}${this.scores(score!)}<p class="booth-call" aria-live="polite"></p>`;
+      void fillCard(this.panel, card);
+      return;
+    }
     const best = this.ghosts.best(this.id, 'easy');
     this.panel.innerHTML = `<h1>${score ? starPic() : ''}${title}</h1>
       ${score ? `<p class="booth-points">${score.score}</p>` : '<p>The star was still waiting. Fewer, longer jumps get there faster.</p>'}
@@ -250,7 +278,7 @@ export class Booth {
         this.room = message.room;
         this.clock.set(message.room.line?.startsIn ?? null);
         // The connection came back while someone was playing here.
-        if (first && (this.state === 'solo' || this.state === 'tag')) this.link?.send({ t: 'hold', on: true });
+        if (first && this.holding) this.link?.send({ t: 'hold', on: true });
         break;
       }
       case 'begin':

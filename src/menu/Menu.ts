@@ -1,4 +1,5 @@
-import { controls, keyLabel, type Action } from '../controls/Controls';
+import { controls, keyLabel, LAYOUTS, type Action } from '../controls/Controls';
+import { KEY_GROUPS } from '../controls/keyboard';
 import { boardsHtml, localLists } from '../flow/boards';
 import { fromId, levelId, PER_STAGE } from '../levels';
 import type { OnlineScores } from '../online/OnlineScores';
@@ -54,12 +55,6 @@ const WHEEL_PX = 60;
 /** Where a picture sits and how large it is, for each step away from the middle. In widths of the middle one. */
 const SPREAD = [[0, 1], [0.86, 0.62], [1.41, 0.46], [2.06, 0.4]];
 
-/** Keys in the settings, in groups. Powers use their own icons. */
-const KEY_GROUPS: { name: string; keys: { id: Action; name: string; path: string; color?: string }[] }[] = [
-  { name: 'Jump', keys: [{ id: 'left', name: 'Left', path: 'M20 12H4M10 6l-6 6 6 6' }, { id: 'right', name: 'Right', path: 'M4 12h16M14 6l6 6-6 6' }] },
-  { name: 'Powers', keys: POWER_ORDER.map((id) => ({ id, name: POWERUPS[id].name, path: POWERUPS[id].path, color: POWERUPS[id].color })) },
-  { name: 'Other', keys: [{ id: 'cancel', name: 'Cancel jump', path: 'M6 6l12 12M18 6 6 18' }, { id: 'sound', name: 'Sound', path: 'M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6' }] },
-];
 const KEYS_HELP = 'Pick one, then press a new key';
 
 const SIDE_KEY = 'ball-game.side.v1';
@@ -233,7 +228,7 @@ export class Menu {
       if (button) this.openTab(button.dataset.tab as Tab);
     });
     this.settings.addEventListener('click', (event) => {
-      const { side, key, reset } = (event.target as HTMLElement).closest<HTMLElement>('button')?.dataset ?? {};
+      const { side, key, reset, set } = (event.target as HTMLElement).closest<HTMLElement>('button')?.dataset ?? {};
       if (key) {
         this.listenFor(this.listening === key ? null : (key as Action));
         return;
@@ -244,9 +239,10 @@ export class Menu {
         this.markSide();
       }
       if (reset !== undefined) controls.reset();
-      if (this.listening || reset !== undefined) {
+      if (set) controls.use(set);
+      if (this.listening || reset !== undefined || set) {
         this.listening = null;
-        this.showKeys(reset !== undefined ? 'Starting keys are back' : KEYS_HELP);
+        this.showKeys(reset !== undefined ? 'Starting keys are back' : set ? LAYOUTS.find((l) => l.id === set)!.about : KEYS_HELP);
       }
     });
     this.addReelInput(find('.stage-area'));
@@ -434,11 +430,13 @@ export class Menu {
     };
     // Kept in place, so a screen reader hears the note change.
     if (!panel.querySelector('.key-groups')) {
-      panel.innerHTML = `<div class="key-groups"></div>
+      panel.innerHTML = `<div class="side-choice" role="group" aria-label="Sets of keys"><span>Sets of keys</span>${LAYOUTS.map((l) => `<button type="button" data-set="${l.id}">${l.name}</button>`).join('')}</div>
+        <div class="key-groups"></div>
         <div class="key-help"><p aria-live="polite"></p><button type="button" data-reset>Reset keys</button></div>`;
     }
     panel.querySelector('.key-groups')!.innerHTML = KEY_GROUPS
       .map((g) => `<div role="group" aria-label="${g.name}" style="--n:${g.keys.length}">${g.keys.map(cap).join('')}</div>`).join('');
+    for (const button of panel.querySelectorAll<HTMLElement>('[data-set]')) button.setAttribute('aria-pressed', String(button.dataset.set === controls.layout));
     panel.querySelector('.key-help p')!.textContent = note;
   }
 

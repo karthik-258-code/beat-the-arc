@@ -1,9 +1,11 @@
 import './flow.css';
 import type * as Phaser from 'phaser';
 import { levelId, LEVELS, PER_STAGE } from '../levels';
+import { arcDistance } from '../card/card';
+import { openCard } from '../card/showCard';
 import type { GameChoice, Menu } from '../menu/Menu';
 import { starsHtml } from '../menu/StoryMap';
-import type { SceneSetup } from '../scenes/PlayScene';
+import type { RunExtras, SceneSetup } from '../scenes/PlayScene';
 import type { Leaderboard, Score } from '../sim/leaderboard';
 import { PRO, type Ghost, type Ghosts } from '../sim/ghosts';
 import { COIN_VALUE, JUMP_COST, type LevelRun } from '../sim/levelRun';
@@ -70,7 +72,7 @@ export class Flow {
       save: (place, level, { score, jumps, seconds }) => this.saveRoomScore(place, level, { name: who.name, score, jumps, seconds }),
       onLevel: () => menu.hide(), onLeave: () => this.toMenu(),
     });
-    game.events.on('level-done', (run: LevelRun, timings: Timing[]) => (this.demo === null ? this.levelDone(run, timings) : this.nextDemo()));
+    game.events.on('level-done', (run: LevelRun, timings: Timing[], extras: RunExtras) => (this.demo === null ? this.levelDone(run, timings, extras) : this.nextDemo()));
     game.events.on('menu', (open?: string) => (this.party.active ? this.party.leave() : this.toMenu(open === 'levels')));
     for (const type of ['pointerdown', 'pointermove', 'keydown']) {
       addEventListener(type, () => (this.lastTouch = performance.now()), true);
@@ -170,7 +172,7 @@ export class Flow {
     this.game.scene.start('play', setup);
   }
 
-  private levelDone(run: LevelRun, timings: Timing[]): void {
+  private levelDone(run: LevelRun, timings: Timing[], { combo, arc }: RunExtras): void {
     const { player, choice, board, ghosts, id } = this;
     this.levelOn = false;
     this.lastTouch = performance.now();
@@ -186,7 +188,7 @@ export class Flow {
     const rank = won ? board.rank(id, choice.difficulty, score) : null;
     const rival = ghosts.best(id, choice.difficulty);
     const newBest = won && ghosts.offer(id, choice.difficulty, { ...score, track: run.track });
-    const timing = timingSummary(timings);
+    const timing = timingSummary(timings) + (combo.best > 1 ? `. Best combo: ${combo.best}` : '');
     const timingLine = timing && `<p class="timing">${timing}</p>`;
     const hasNext = choice.level + 1 < PER_STAGE && this.progress.isOpen(id + 1);
     const minus = (n: number) => (n ? `-${n}` : '0');
@@ -202,7 +204,7 @@ export class Flow {
       </dl>
       ${timingLine}
       ${rank ? `<p class="places">You are <b>${ordinal(rank)}</b> on this device. <span aria-live="polite">Checking your place online.</span></p>` : ''}
-      ${this.actions(hasNext)}
+      ${this.actions(hasNext, true)}
       <div class="rank"></div>` : `
       <h2>Time is up</h2>
       <p>You did not reach the star, so the coins from this level are lost.</p>
@@ -210,14 +212,19 @@ export class Flow {
       ${this.actions(false)}`);
 
     panel.querySelector('[data-do=map]')!.addEventListener('click', () => this.toMenu(true));
+    panel.querySelector('[data-do=card]')?.addEventListener('click', () => openCard({
+      name: score.name, ball: choice.ball, place: choice.place, level: choice.level, difficulty: choice.difficulty, score: points, coins, jumps,
+      seconds: score.seconds, perfect: combo.perfect, combo: combo.best, race: 0, distance: arcDistance(arc), arc,
+    }));
     panel.querySelector('[data-do=again]')!.addEventListener('click', () => this.start(choice));
     panel.querySelector('[data-do=next]')?.addEventListener('click', () => this.start({ ...choice, level: choice.level + 1 }));
     if (won && points > 0) void this.saveScore(panel, score);
   }
 
-  private actions(next: boolean): string {
+  private actions(next: boolean, card = false): string {
     return `<div class="panel-actions">
       <button type="button" class="quiet" data-do="map">Map</button>
+      ${card ? '<button type="button" class="quiet" data-do="card">Player card</button>' : ''}
       <button type="button" class="${next ? 'quiet' : 'go'}" data-do="again">Play again</button>
       ${next ? '<button type="button" class="go" data-do="next">Next level</button>' : ''}
     </div>`;
@@ -266,6 +273,7 @@ export class Flow {
   }
 
   private closePanel(): void {
+    document.querySelector('.card-dialog')?.remove();
     this.panel?.remove();
     this.panel = null;
   }

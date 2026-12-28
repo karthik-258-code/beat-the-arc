@@ -175,11 +175,28 @@ Levels are fixed and hand-made, so every player gets the same challenge. There a
 
 ### Release timing
 
-- After a jump, the game says "On target", or how early or late the release was, such as "0.08 s early".
-- On target means the flight collects a coin, a power or the star before its first landing. Otherwise the time is measured to the nearest release that would have.
+- After a jump, the game says "Perfect jump", or how early or late the release was, such as "0.08 s early".
+- Perfect means the flight collects a coin, a power or the star before its first landing. Otherwise the time is measured to the nearest release that would have.
 - A jump with nothing within 0.3 seconds is not rated.
-- The result screen sums up the run: how many releases were on target, how far off the misses were, and whether they lean early or late.
+- The result screen sums up the run: how many jumps were perfect, how far off the misses were, and whether they lean early or late.
 - Timing does not change the score.
+
+#### Combos
+
+- A release that collects something is a perfect jump. Two or more in a row make a combo: the ball glows, a higher note plays each time, and the music gets louder and brighter.
+- A jump that misses something in reach ends the combo. A jump with nothing in reach changes nothing.
+- Combos never change the score. They exist only in solo runs, because the rating needs the run on the player's own device.
+
+### Tutorial
+
+- Ten short lessons on a practice land without a clock: aim, jump, cancel, perfect jumps and combos, keys, then one for each power. Each ends when the player has done the thing, and each can be skipped. Coins come back, so there is always one to aim at.
+- The keys lesson shows three sets on a picture of a keyboard: number keys, everything around WASD, and arrows with letters for the powers. The same sets are in Settings, where every single key can also be changed. Phones skip this lesson.
+
+### Player card
+
+- After a win, a solo run or a race makes a card: name, ball, stage, score, a title for how it was played, and the path of the farthest jump.
+- The QR code beside it opens the same card on a phone, where it can be saved as a picture. The big screen of a booth shows both after a run that reaches the board, and the next race waits 12 seconds for people to scan.
+- The whole card is inside the link, after the `#`, which browsers do not send to a server. Nothing is stored. Anyone can write such a link, so a card proves nothing about the leaderboard.
 
 ### Playing with others
 
@@ -198,7 +215,7 @@ The owner asked for this on December 28, 2026.
 
 - `/?booth` turns a computer into the big screen of a booth. The game plays itself until someone presses a key or touches the screen. That starts one 60-second run at once, with no menu, name or shop first.
 - Everyone at the booth plays the same level with the whole path shown, so scores can be compared. It is Plains level 2 unless the address names another, such as `/?booth=canyon-3`.
-- A run that makes the top ten asks for three letters, by keyboard or with the arrows on the screen. Then the screen gets ready for the next person. It also does that after 15 seconds without input during a run, and 14 seconds after a result.
+- A run that makes the top ten asks for three letters, by keyboard or with the arrows on the screen. Then the screen gets ready for the next person. It also does that after 15 seconds without input during a run, and 14 seconds after a result, or 30 when it shows a player card.
 - Booth scores stay on that computer, so `/?board` on a second monitor shows them. They do not go online, because three letters are not a username.
 - F switches full screen on and off, and M switches the sound.
 
