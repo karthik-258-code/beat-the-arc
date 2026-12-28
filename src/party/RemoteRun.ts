@@ -22,7 +22,7 @@ export type SeenBall = { id: number; x: number; y: number; r: number; vx: number
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
-/** One player's view of a level that runs on the server. It looks like a normal run to the game screen. */
+/** One player's view of a level that runs on the server. It looks like a normal run to the game screen. A big screen has no ball: its `me` is 0. */
 export class RemoteRun implements RunLike {
   readonly taken = new Set<number>();
   readonly takenPowerups = new Set<number>();
@@ -92,7 +92,7 @@ export class RemoteRun implements RunLike {
   }
 
   get coins(): number {
-    return this.mine?.state.coins ?? 0;
+    return this.me ? this.mine?.state.coins ?? 0 : this.taken.size;
   }
 
   get secondsLeft(): number {
@@ -155,7 +155,7 @@ export class RemoteRun implements RunLike {
     snap.coins.forEach((i) => this.taken.add(i));
     snap.powerups.forEach((i) => this.takenPowerups.add(i));
     for (const [x, y] of snap.smashed ?? []) this.smashed.push({ x, y, angle: 0 });
-    for (const [id, speed] of snap.hits ?? []) if (id === this.me) this.impact = Math.max(this.impact, speed);
+    for (const [id, speed] of snap.hits ?? []) if (id === this.me || !this.me) this.impact = Math.max(this.impact, speed);
   }
 }
 

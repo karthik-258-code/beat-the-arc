@@ -438,6 +438,10 @@
   .hud-lesson { top: 24%; font-size: 20px; }
   .stat-level { display: none; }
   .hud-players { min-width: 0; font-size: 16px; }
+  /* The list of players already shows the score, and needs the right side. */
+  .hud:has(.hud-players li) .hud-top { left: 14px; transform: none; align-items: flex-start; }
+  .hud:has(.hud-players li) .stat-score { display: none; }
+  .hud:has(.hud-players li) .hud-lesson { top: 34%; }
 }
 
 /* Sideways phones: the stats keep clear of the buttons on the left. */

@@ -1,11 +1,11 @@
-import { PARTY_PATH, type ClientMessage, type Look, type ServerMessage, type Setup } from './protocol';
+import { PARTY_PATH, type ClientMessage, type ServerMessage } from './protocol';
 
 /** The connection from this device to its room. */
 export class PartyLink {
   private readonly socket: WebSocket;
   private closed = false;
 
-  constructor(first: ({ t: 'create' } & Look & Setup) | ({ t: 'join'; code: string } & Look), onMessage: (message: ServerMessage) => void, onLost: () => void) {
+  constructor(first: Extract<ClientMessage, { t: 'create' | 'join' | 'host' }>, onMessage: (message: ServerMessage) => void, onLost: () => void) {
     this.socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${PARTY_PATH}`);
     this.socket.addEventListener('open', () => this.send(first));
     this.socket.addEventListener('message', (event) => {

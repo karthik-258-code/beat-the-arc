@@ -12,6 +12,7 @@ import type { UpgradeId } from '../sim/upgrades';
 import { sound } from '../sound/Sound';
 import { ballById, BALLS, type BallId } from '../theme/balls';
 import { ballLight, ballSkin } from '../theme/ballArt';
+import { applyColors } from '../theme/colors';
 import { icon, POWER_ORDER, POWERUPS, UPGRADES } from '../theme/icons';
 import { bookPic, coin, flagPic, gearPic, lockPic, powerPic, starPic, trophyPic, upgradePic } from '../theme/pictures';
 import { modeById, MODES, type GameMode } from '../theme/modes';
@@ -684,15 +685,7 @@ export class Menu {
     const ball = ballById(this.choice.ball);
     // A locked stage can still be looked at.
     const place = PLACES[this.at.place];
-    const html = document.documentElement;
-    html.dataset.place = place.id;
-    html.style.setProperty('--ball', ball.main);
-    html.style.setProperty('--ball-light', ball.light);
-    html.style.setProperty('--ball-dark', ball.dark);
-    html.style.setProperty('--ball-ink', ball.ink);
-    html.style.setProperty('--art', `url("${place.art}")`);
-    html.style.setProperty('--ground', place.ground);
-    html.style.setProperty('--edge', place.edge);
+    applyColors(ball, place);
     this.backdrop.setPlace(place);
     sound.setPlace(place.id);
     for (const image of this.reel.querySelectorAll<HTMLImageElement>('.behind')) image.src = place.art;

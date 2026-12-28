@@ -1,0 +1,111 @@
+/* The big screen at an event. The game plays in the middle, so the words stay at the sides. */
+.booth { position: fixed; inset: 0; pointer-events: none; color: #fff; font: 600 clamp(16px, 1.35vw, 34px)/1.25 var(--type); user-select: none; }
+.booth h1, .booth h2, .booth p, .race-phone h1, .race-phone p { margin: 0; }
+.booth-panel, .booth-line {
+  position: absolute; top: 3vh; bottom: 3vh; box-sizing: border-box; width: 25vw; display: flex; flex-direction: column; justify-content: center; gap: 1.8vh;
+  padding: 2vh 1.6vw; border: 4px solid var(--line); border-radius: 8px; background: rgb(18 21 25 / .84);
+}
+.booth-panel { left: 1.6vw; }
+.booth-line { right: 1.6vw; align-items: stretch; }
+.booth-line[hidden], .booth-panel:empty { display: none; }
+.booth-logo { display: block; width: min(100%, 38vh); height: auto; margin-inline: auto; }
+.booth-call {
+  padding: .35em .5em; border: 4px solid var(--line); border-radius: 6px; background: var(--go); color: var(--ball-ink);
+  font-size: 1.7em; font-weight: 700; line-height: 1.1; text-align: center; box-shadow: inset 0 3px 0 #fff8, inset 0 -6px 0 #0003;
+}
+.booth-panel h1 { display: flex; align-items: center; gap: .25em; font-size: 2.4em; line-height: 1; }
+.booth-panel h1 .pic, .race-phone h1 .pic { width: 1.1em; flex: none; }
+.booth-points { font-size: 5em; font-weight: 700; line-height: .9; font-variant-numeric: tabular-nums; color: #ffe27a; }
+.booth ol { margin: 0; padding: 0; list-style: none; }
+.booth i { flex: none; width: .9em; height: .9em; border: 2px solid var(--line); border-radius: 50%; }
+.booth-scores li { display: flex; align-items: center; gap: .6em; padding: .18em .5em; border-radius: 5px; font-size: 1.15em; }
+.booth-scores span { width: 1.2em; }
+.booth-scores b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.booth-scores small { font-size: .7em; white-space: nowrap; }
+.booth-scores strong { font-variant-numeric: tabular-nums; }
+.booth-scores [data-mine] { background: var(--card); color: var(--card-ink); }
+.booth-line .qr { display: block; width: min(100%, 44vh); margin-inline: auto; border-radius: 6px; }
+.booth-line h2 { font-size: 1.8em; line-height: 1.05; text-align: center; font-variant-numeric: tabular-nums; }
+.booth-link { text-align: center; overflow-wrap: anywhere; }
+.booth-next { display: grid; grid-template-columns: 1fr 1fr; gap: .3em .8em; font-size: 1.2em; }
+.booth-next li { display: flex; align-items: center; gap: .4em; min-width: 0; white-space: nowrap; }
+.booth-more:empty { display: none; }
+
+/* While someone plays, only their game shows. In a race the code stays, small, so more people can get in line. */
+.booth[data-state='solo'] > *, .booth[data-state='race'] .booth-panel { display: none; }
+.booth[data-state='race'] .booth-line { top: auto; bottom: 2vh; right: 1.2vw; width: 13vw; gap: 1vh; padding: 1.2vh .8vw; }
+.booth[data-state='race'] .booth-line h2 { font-size: 1em; }
+.booth[data-state='race'] .booth-line :is(.booth-link, .booth-next) { display: none; }
+.booth:is([data-state='tag'], [data-state='result'], [data-state='raceResult']) .booth-panel { width: 40vw; left: 24vw; }
+.booth[data-state='tag'] .booth-line { display: none; }
+.booth[data-state='tag'] .booth-panel { left: 30vw; }
+
+/* The result is a card in the middle. The numbers of the finished game would only repeat it. */
+.booth:is([data-state='tag'], [data-state='result'], [data-state='raceResult']) .booth-panel { top: 50%; bottom: auto; max-height: 94vh; translate: 0 -50%; padding: 4vh 2.4vw; }
+body:has(> .booth:is([data-state='tag'], [data-state='result'], [data-state='raceResult'])) .hud { display: none; }
+
+.booth-go, .booth-quiet { border: 4px solid var(--line); border-radius: 6px; font: 700 1.6em var(--type); cursor: pointer; touch-action: manipulation; }
+.booth-go { padding: .35em 1em; background: var(--go); color: var(--ball-ink); box-shadow: inset 0 3px 0 #fff8, inset 0 -6px 0 #0003; }
+.booth-go:disabled { opacity: .6; }
+.booth-quiet { padding: .35em 1em; background: linear-gradient(#56606a, #2d3339); color: #fff; font-size: 1.2em; font-weight: 600; }
+.booth-go:focus-visible, .booth-quiet:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+.tag-picker { display: flex; align-items: center; gap: 1vw; pointer-events: auto; }
+.tag-picker div { display: grid; justify-items: center; }
+.tag-picker b { width: 1.1em; border-bottom: 5px solid #fff6; font-size: 4.6em; line-height: 1.05; text-align: center; }
+.tag-picker b[data-now] { border-color: #ffe27a; color: #ffe27a; }
+.tag-picker div button { width: 4em; height: 2.6em; border: 0; background: none; color: #fff; cursor: pointer; touch-action: manipulation; }
+.tag-picker svg { width: 2.4em; height: 2.4em; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.tag-picker .booth-go { margin-left: auto; }
+
+.hud[data-watch] :is(.hud-home, .hud-sound, .hud-powers, .hud-next, .hud-hint, .stat-level, .stat-coins, .stat-jumps, .stat-score) { display: none; }
+.hud[data-watch] .hud-info { padding: 6px 28px; font-size: clamp(28px, 3vw, 72px); }
+.hud[data-watch] .hud-players { left: 1.2vw; right: auto; top: 2vh; min-width: 17vw; font-size: clamp(18px, 1.7vw, 42px); }
+.hud[data-watch] .hud-players i { width: .9em; height: .9em; }
+body:has(> .booth) .hud[data-demo] .hud-lesson { display: none; }
+
+/* An upright screen: words above, code below. */
+@media (max-aspect-ratio: 1/1) {
+  .booth { font-size: clamp(14px, 2.4vw, 34px); }
+  .booth-panel, .booth-line, .booth:is([data-state='tag'], [data-state='result'], [data-state='raceResult']) .booth-panel { left: 3vw; right: 3vw; width: auto; }
+  .booth-panel { bottom: auto; max-height: 50vh; }
+  .booth:is([data-state='tag'], [data-state='result'], [data-state='raceResult']) .booth-panel { top: 30vh; }
+  .booth-line { top: auto; max-height: 34vh; display: grid; grid-template-columns: 30vh 1fr; column-gap: 3vw; align-content: center; }
+  .booth-line .qr { grid-row: 1 / 5; width: 100%; }
+  .booth-logo { width: min(60%, 22vh); }
+  .booth[data-state='race'] .booth-line { display: flex; left: auto; width: 24vw; }
+}
+
+/* The phone of someone in line */
+.race-phone {
+  position: fixed; inset: 0; overflow: auto; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 14px;
+  padding: 16px 20px max(20px, env(safe-area-inset-bottom)); background: linear-gradient(var(--panel), var(--panel-deep)); color: #fff; font: 600 20px/1.3 var(--type); user-select: none;
+}
+.race-phone[hidden] { display: none; }
+.race-phone .booth-logo { width: min(56vw, 28dvh); }
+.race-phone form, .race-wait { display: grid; gap: 12px; width: min(420px, 100%); }
+.race-phone #who { box-sizing: border-box; width: 100%; padding: 8px 14px; border: 4px solid var(--line); border-radius: 6px; background: var(--card); color: var(--card-ink); font: 700 26px/1.2 var(--type); user-select: text; }
+.race-phone fieldset { margin: 0; padding: 0; border: 0; }
+.race-phone legend { padding: 0 0 6px; }
+.race-balls { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.race-balls label { position: relative; aspect-ratio: 1; cursor: pointer; }
+.race-balls input { position: absolute; opacity: 0; }
+.race-balls span { position: absolute; inset: 0; border: 3px solid #0000; border-radius: 50%; }
+.race-balls img { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); }
+.race-balls :checked + span { border-color: #fff; background: #fff3; }
+.race-balls :focus-visible + span { outline: 3px solid #fff; outline-offset: 2px; }
+.race-problem { color: #ffd23f; }
+.race-problem:empty, .race-status:empty, .race-count:empty, .race-last:empty { display: none; }
+.race-wait { text-align: center; justify-items: center; }
+.race-last { padding: 14px 20px; border-radius: 6px; background: #0005; }
+.race-last h1 { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 38px; line-height: 1.1; }
+.race-place { font-size: 32px; line-height: 1.1; }
+.race-count { font-size: 110px; font-weight: 700; line-height: .95; font-variant-numeric: tabular-nums; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .race-phone { flex-direction: row; gap: 28px; }
+  .race-phone .booth-logo { width: min(30vw, 50dvh); margin: 0; }
+  .race-phone form { gap: 6px; font-size: 16px; }
+  .race-phone #who { padding-block: 4px; }
+  .race-balls { grid-template-columns: repeat(13, 1fr); gap: 3px; }
+  .race-phone .booth-go { font-size: 1.3em; }
+  .race-count { font-size: 70px; }
+}

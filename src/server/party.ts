@@ -32,6 +32,8 @@ export function addParty(server: Pick<Server, 'on' | 'off'>): () => void {
   function connect(ws: WebSocket, request: IncomingMessage): void {
     let room: Room | null = null;
     let id = 0;
+    /** This device is the big screen of the room. */
+    let screen = false;
     let alive = true;
     let second = 0;
     let count = 0;
@@ -59,20 +61,29 @@ export function addParty(server: Pick<Server, 'on' | 'off'>): () => void {
       const message = parse(String(data));
       if (!message) return;
       if (room) {
-        room.handle(id, message);
-      } else if (message.t === 'create') {
+        if (screen) room.handleScreen(message);
+        else room.handle(id, message);
+      } else if (message.t === 'create' || message.t === 'host') {
         const code = newCode(rooms);
         if (!code) {
           send({ t: 'error', text: 'Too many rooms are open. Try again soon.' });
           return;
         }
-        const created = new Room(code, message, localAddress(request));
+        const created = new Room(code, message, localAddress(request), message.t === 'host' ? send : null);
         rooms.set(code, created);
-        enter(created, message);
+        if (message.t === 'create') {
+          enter(created, message);
+          return;
+        }
+        room = created;
+        screen = true;
+        created.tellRoom();
       } else if (message.t === 'join') {
         const found = rooms.get(cleanCode(String(message.code)));
-        if (found) enter(found, message);
-        else send({ t: 'error', text: 'No room has that code.' });
+        if (found && found.isBooth !== (message.line === true)) {
+          send({ t: 'error', text: found.isBooth ? 'That code is for a booth. Scan it from the big screen.' : 'That code is not for a booth.' });
+        } else if (found) enter(found, message);
+        else send({ t: 'error', text: message.line ? 'That race has closed. Scan the code on the big screen again.' : 'No room has that code.' });
       }
     });
     ws.on('pong', () => (alive = true));
@@ -84,8 +95,9 @@ export function addParty(server: Pick<Server, 'on' | 'off'>): () => void {
     }, PING_MS);
     ws.on('close', () => {
       clearInterval(ping);
-      room?.leave(id);
-      if (room?.empty) rooms.delete(room.code);
+      if (screen) room?.close('The big screen was closed. Scan its code again.');
+      else room?.leave(id);
+      if (screen || (room?.empty && !room.isBooth)) rooms.delete(room!.code);
     });
   }
 
@@ -99,7 +111,8 @@ export function addParty(server: Pick<Server, 'on' | 'off'>): () => void {
   }, 8);
   const sweep = setInterval(() => {
     for (const [code, room] of rooms) {
-      if (Date.now() - room.lastUsed < FORGOTTEN_MS) continue;
+      // A booth stays open all day. It closes when its big screen does.
+      if (room.isBooth || Date.now() - room.lastUsed < FORGOTTEN_MS) continue;
       room.close('The room closed because nobody was playing.');
       rooms.delete(code);
     }

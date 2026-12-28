@@ -2,6 +2,8 @@ import '@fontsource/barlow-condensed/600.css';
 import '@fontsource/barlow-condensed/700.css';
 import './menu/menu.css';
 import * as Phaser from 'phaser';
+import { Booth, boothLevel } from './booth/Booth';
+import { RacePhone } from './booth/RacePhone';
 import { showBoardWindow } from './flow/boards';
 import { Flow } from './flow/Flow';
 import { NameDialog } from './flow/NameDialog';
@@ -26,10 +28,14 @@ const storage: StoreLike = {
 const board = new Leaderboard(storage);
 const ghosts = new Ghosts(storage, proRuns);
 
-if (new URLSearchParams(location.search).has('board')) showBoardWindow(board, ghosts);
+const address = new URLSearchParams(location.search);
+if (address.has('board')) showBoardWindow(board, ghosts);
+else if (address.has('booth')) new Booth(openGame(), board, ghosts, boothLevel(address.get('booth')!));
+else if (address.has('play')) new RacePhone(openGame(), storage, address.get('play')!);
 else startGame();
 
-function startGame(): void {
+/** The game canvas and its sound, with nothing playing yet. */
+function openGame(): Phaser.Game {
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     // The painted scenery shows through from behind.
@@ -39,8 +45,13 @@ function startGame(): void {
     scene: [],
   });
   game.scene.add('play', PlayScene, false);
-
   sound.listen();
+  if (import.meta.env.DEV) Object.assign(window, { game, sound });
+  return game;
+}
+
+function startGame(): void {
+  const game = openGame();
   const progress = new Progress(storage, PER_STAGE);
   const online = new OnlineScores(storage);
   const who = new NameDialog(storage, online, (name) => {
@@ -56,7 +67,7 @@ function startGame(): void {
   void online.send();
   addEventListener('online', () => void online.send());
   // A link from another player leads straight to their room.
-  const code = new URLSearchParams(location.search).get('room');
+  const code = address.get('room');
   if (code) {
     history.replaceState(null, '', location.pathname);
   }
@@ -64,5 +75,5 @@ function startGame(): void {
     if (code) flow.party.open({ ...menu.chosen, mode: 'together' }, code);
   };
   who.open(join);
-  if (import.meta.env.DEV) Object.assign(window, { game, flow, sound });
+  if (import.meta.env.DEV) Object.assign(window, { flow });
 }

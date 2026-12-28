@@ -17,6 +17,7 @@ import { AimInput, type AimSource } from '../sim/aimInput';
 import { BALL_RADIUS, PIXELS_PER_METER as PPM, type Dir, type Vec } from '../sim/constants';
 import type { Ghost } from '../sim/ghosts';
 import { dashes, visiblePath, type Difficulty } from '../sim/preview';
+import { frameRace } from '../sim/raceCamera';
 import { Tutorial, type TutorialStep } from '../sim/tutorial';
 import { LevelRun, levelScore, type GoalLevel } from '../sim/levelRun';
 import { SURFACES, type Surface } from '../sim/surface';
@@ -57,6 +58,8 @@ export type PartySetup = {
   run: RemoteRun;
   members: Member[];
   emoji: (n: number) => void;
+  /** A big screen that shows everyone and has no ball of its own. */
+  watch?: boolean;
 };
 
 export type SceneSetup = {
@@ -79,6 +82,8 @@ export type SceneSetup = {
   party?: PartySetup;
   /** The game plays itself until someone touches it. */
   demo: boolean;
+  /** Tells a new player how to jump, until they have. */
+  teach?: boolean;
 };
 
 /** Solid balls add a hard knock when they land. */
@@ -118,6 +123,8 @@ export class PlayScene extends Phaser.Scene {
   /** What the power buttons show now, to rebuild them only on a change. */
   private powersShown = '';
   private finished = false;
+  /** Where a big screen looks now. */
+  private watched: { x: number; y: number; height: number } | null = null;
   private pressed: { at: number; dir: Dir; inAir: boolean } | null = null;
   /** News about a power, shown for a moment. */
   private notice: { text: string; until: number } | null = null;
@@ -146,6 +153,7 @@ export class PlayScene extends Phaser.Scene {
     this.run = setup.party?.run ?? this.solo;
     this.level = this.run?.level ?? testHill;
     this.finished = false;
+    this.watched = null;
     this.pressed = null;
     this.notice = null;
     this.rating = null;
@@ -174,7 +182,7 @@ export class PlayScene extends Phaser.Scene {
     this.addHud();
     this.addInput();
     this.addCancelButtons();
-    if (this.setup.party) {
+    if (this.setup.party && !this.watching) {
       this.emojis = new EmojiPicker(this.setup.side === 'left' ? 'right' : 'left', this.setup.party.emoji);
       this.hud.append(this.emojis.root);
     }
@@ -201,7 +209,7 @@ export class PlayScene extends Phaser.Scene {
     const p = this.sim.drawPosition;
     this.ball.show(p, this.sim.rotation);
     if (this.setup.party) {
-      this.ball.setVisible(!this.setup.party.run.mine?.gone);
+      this.ball.setVisible(!this.watching && !this.setup.party.run.mine?.gone);
       for (const used of this.setup.party.run.takeUsed()) {
         if (used.ball === this.setup.party.run.me) this.showPower(used.id, used.at, used.from);
         else this.partyView!.power(used);
@@ -209,7 +217,8 @@ export class PlayScene extends Phaser.Scene {
       this.partyView!.update(delta);
       this.showPlayers(this.setup.party);
     }
-    this.fx.update(delta, p, this.sim.velocity, this.sim.powerArmed, this.sim.bounceArmed, !this.setup.party?.run.mine?.gone);
+    this.fx.update(delta, p, this.sim.velocity, this.sim.powerArmed, this.sim.bounceArmed, !this.watching && !this.setup.party?.run.mine?.gone);
+    if (this.watching) this.watchRace(delta);
     this.placeView.update(delta, p, this.sim.velocity, this.sim.touching);
     this.moveScenery();
     this.drawGuide();
@@ -225,6 +234,7 @@ export class PlayScene extends Phaser.Scene {
     this.showPowers();
     this.showStats();
     if (this.tutorial) setText(this.lesson, lessons()[this.tutorial.step][touch ? 'touch' : 'keys']);
+    if (this.setup.teach) setText(this.lesson, touch && this.sim.jumps === 0 && !holding && !this.finished ? 'Hold the side you want to go to. Let go to jump.' : '');
     if (this.setup.demo) setText(this.lesson, touch ? 'Touch to play' : 'Press any key to play');
   }
 
@@ -449,7 +459,7 @@ export class PlayScene extends Phaser.Scene {
 
   private addInput(): void {
     const start = (source: AimSource, dir: Dir) => {
-      if (this.finished || this.setup.demo) return;
+      if (this.finished || this.setup.demo || this.watching) return;
       this.pressed = { at: performance.now(), dir, inAir: !this.sim.canJump() };
       this.aim.press(source, dir);
     };
@@ -552,8 +562,28 @@ export class PlayScene extends Phaser.Scene {
 
   private fitCamera(): void {
     const camera = this.cameras.main;
+    if (this.watching) return;
     camera.setZoom(Math.min(this.scale.height / VIEW_HEIGHT, this.scale.width / VIEW_WIDTH) / PPM);
     camera.startFollow(this.ball.body, false, 0.12, 0.12, 0, 1.5 * PPM);
+  }
+
+  private get watching(): boolean {
+    return this.setup.party?.watch === true;
+  }
+
+  /** Follows the first balls, and steps back when they spread out. */
+  private watchRace(deltaMs: number): void {
+    const { run } = this.setup.party!;
+    const camera = this.cameras.main;
+    const balls = run.balls.filter((b) => !b.gone);
+    const { ground, star, spawn } = run.level;
+    const land = { left: ground[0].x, right: ground[ground.length - 1].x };
+    const to = frameRace(balls.length || run.balls.length ? balls : [spawn], star, this.scale.width / this.scale.height, land);
+    const now = this.watched ?? to;
+    const step = 1 - Math.exp(-deltaMs / 350);
+    this.watched = { x: now.x + (to.x - now.x) * step, y: now.y + (to.y - now.y) * step, height: now.height + (to.height - now.height) * step };
+    camera.setZoom(this.scale.height / this.watched.height / PPM);
+    camera.centerOn(this.watched.x * PPM, -this.watched.y * PPM);
   }
 
   private drawTerrain(): void {
@@ -650,6 +680,7 @@ export class PlayScene extends Phaser.Scene {
     // Until the first press, guess from the device. After that, follow what the player uses.
     this.hud.toggleAttribute('data-touch', matchMedia('(pointer: coarse)').matches);
     this.hud.toggleAttribute('data-demo', this.setup.demo);
+    this.hud.toggleAttribute('data-watch', this.watching);
     document.body.append(this.hud);
     sound.bind(this.hud.querySelector('.hud-sound')!);
     this.info = this.hud.querySelector('.hud-info')!;

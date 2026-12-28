@@ -194,6 +194,23 @@ The owner asked for this on December 28, 2026.
 - If the player who made the room leaves, the next one takes over. Someone who joins during a level plays from the next one.
 - A small game server runs the physics, so everyone sees the same result. It needs a computer or host that runs Node. Without internet, it works over the booth's own network.
 
+### At a booth
+
+- `/?booth` turns a computer into the big screen of a booth. The game plays itself until someone presses a key or touches the screen. That starts one 60-second run at once, with no menu, name or shop first.
+- Everyone at the booth plays the same level with the whole path shown, so scores can be compared. It is Plains level 2 unless the address names another, such as `/?booth=canyon-3`.
+- A run that makes the top ten asks for three letters, by keyboard or with the arrows on the screen. Then the screen gets ready for the next person. It also does that after 15 seconds without input during a run, and 14 seconds after a result.
+- Booth scores stay on that computer, so `/?board` on a second monitor shows them. They do not go online, because three letters are not a username.
+- F switches full screen on and off, and M switches the sound.
+
+#### Racing from the line
+
+- The big screen shows a QR code. People in line scan it, type a name, pick any ball and get in line. Their phone tells them how many people are ahead of them and when they race.
+- Races start by themselves: 20 seconds after the first person gets in line, 12 seconds once there are two, 6 once there are six. The big screen shows all balls and follows the first ones. Each race is on the next stage.
+- Whoever has waited longest races next. Up to six race at once and up to 30 wait. Someone who never jumps loses their place, because they have probably left.
+- Runs on the big screen and races take turns. No race starts during a run, and after a run the people in line go first.
+- The line needs the game server, on the internet or on the booth's own network. If it cannot be reached, the code disappears, solo runs go on, and the screen keeps trying to connect.
+- The QR code is made by `src/booth/qr.ts`, so no other service sees the link.
+
 ### Leaderboard (proposed)
 
 - Saved on the booth machine. No internet is needed.

@@ -5,7 +5,7 @@ import { WebSocket } from 'ws';
 import { cleanName } from '../src/sim/names';
 import { cleanCode, CODE_LETTERS, MAX_PLAYERS, POWER_IDS, type ClientMessage, type ServerMessage, type Snapshot } from '../src/party/protocol';
 import { addParty } from '../src/server/party';
-import { Room } from '../src/server/Room';
+import { BETWEEN_RACES, MAX_LINE, Room, WAIT } from '../src/server/Room';
 
 const look = { name: 'Ana', ball: 'red', power: 'double' } as const;
 const setup = { mode: 'together', level: 0, place: 'grass' } as const;
@@ -171,4 +171,88 @@ test('everyone is told once when a power works, and never when it does nothing',
   go(0.5);
   expect(used(0)).toEqual([[2, POWER_IDS.indexOf('double')]]);
   expect(used(1)).toEqual(used(0));
+});
+
+function booth(n: number) {
+  const screen: ServerMessage[] = [];
+  const r = new Room('BCDF', setup, undefined, (m) => screen.push(m));
+  const inbox: ServerMessage[][] = [];
+  const add = () => {
+    const mail: ServerMessage[] = [];
+    inbox.push(mail);
+    return r.join({ ...look, name: `P${inbox.length}` }, (m) => mail.push(m));
+  };
+  for (let i = 0; i < n; i++) add();
+  const go = (seconds: number) => { for (let i = 0; i < seconds * 60; i++) r.step(); };
+  const info = () => screen.findLast((m) => m.t === 'room')!.room;
+  return { r, screen, inbox, add, go, info };
+}
+
+test('a booth starts a race by itself, sooner when more people wait', () => {
+  const { r, add, go, info, screen } = booth(1);
+  expect(info().line).toEqual({ ids: [1], startsIn: WAIT.alone });
+  go(2);
+  add();
+  expect(info().line).toEqual({ ids: [1, 2], startsIn: WAIT.some });
+  go(WAIT.some - 0.5);
+  expect(r.playing).toBe(false);
+  go(1);
+  expect(r.playing).toBe(true);
+  expect(screen.some((m) => m.t === 'begin')).toBe(true);
+  expect(info().playing).toEqual([1, 2]);
+});
+
+test('no race starts while someone plays on the big screen, or with nobody in line', () => {
+  const { r, go, info } = booth(2);
+  r.handleScreen({ t: 'hold', on: true });
+  go(40);
+  expect([r.playing, info().line!.startsIn]).toEqual([false, null]);
+  r.handleScreen({ t: 'hold', on: false });
+  expect(info().line!.startsIn).toBe(WAIT.some);
+  r.leave(1);
+  r.leave(2);
+  go(40);
+  expect([r.playing, info().line]).toEqual([false, { ids: [], startsIn: null }]);
+});
+
+test('the line moves on, and people who did not race are first next time', () => {
+  const { r, inbox, go, info } = booth(MAX_PLAYERS + 2);
+  go(WAIT.full + 0.5);
+  expect(info().playing).toEqual([1, 2, 3, 4, 5, 6]);
+  // Those still waiting are not sent the race.
+  expect(inbox[6].some((m) => m.t === 'begin' || m.t === 'snap')).toBe(false);
+  for (let id = 1; id <= MAX_PLAYERS; id++) r.handle(id, { t: 'jump', angle: 45, dir: 1 });
+  go(61);
+  expect(r.playing).toBe(false);
+  expect(info().line).toEqual({ ids: [7, 8, 1, 2, 3, 4, 5, 6], startsIn: expect.any(Number) });
+  go(BETWEEN_RACES);
+  expect(info().playing).toEqual([7, 8, 1, 2, 3, 4]);
+});
+
+test('someone who never jumps loses their place', () => {
+  const { r, inbox, go, info } = booth(2);
+  go(WAIT.some + 0.5);
+  r.handle(1, { t: 'jump', angle: 45, dir: 1 });
+  go(61);
+  expect(info().members.map((m) => m.id)).toEqual([1]);
+  expect(inbox[1].at(-1)).toMatchObject({ t: 'error' });
+});
+
+test('when everyone in a race leaves, the big screen is told it ended', () => {
+  const { r, screen, go } = booth(1);
+  go(WAIT.alone + 0.5);
+  r.leave(1);
+  expect(r.playing).toBe(false);
+  expect(screen.some((m) => m.t === 'over' && m.results.length === 0)).toBe(true);
+});
+
+test('phones cannot run the booth, and a line holds only so many', () => {
+  const { r, add, info } = booth(MAX_LINE);
+  expect(add()).toBeNull();
+  r.handle(1, { t: 'start' });
+  r.handle(1, { t: 'setup', mode: 'turns', level: 4, place: 'lava' });
+  r.handle(1, { t: 'hold', on: true });
+  expect([r.playing, info().level, info().place, info().line!.startsIn]).toEqual([false, 0, 'grass', WAIT.full]);
+  r.handleScreen({ t: 'setup', mode: 'together', level: 4, place: 'lava' });
+  expect([info().level, info().place]).toEqual([4, 'lava']);
 });

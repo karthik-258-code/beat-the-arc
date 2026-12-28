@@ -18,7 +18,12 @@ export type Setup = { mode: PartyMode; level: number; place: PlaceId };
 
 export type ClientMessage =
   | ({ t: 'create' } & Look & Setup)
-  | ({ t: 'join'; code: string } & Look)
+  /** Opens a race line for a booth. This device is the big screen and has no ball. */
+  | ({ t: 'host' } & Setup)
+  /** From the big screen: no race starts while someone plays there. */
+  | { t: 'hold'; on: boolean }
+  /** `line` is set by someone who scanned the code at a booth. */
+  | ({ t: 'join'; code: string; line?: boolean } & Look)
   | ({ t: 'setup' } & Setup)
   | { t: 'start' }
   | { t: 'jump'; angle: number; dir: Dir }
@@ -33,6 +38,8 @@ export type RoomInfo = Setup & {
   playing: number[];
   /** Where other devices on this network find the game, when the host opened it as localhost. */
   address?: string;
+  /** Set for a booth: everyone in line in order, and the seconds until the first of them race. */
+  line?: { ids: number[]; startsIn: number | null };
 };
 
 /** Bits of `flags` in a ball. */
