@@ -59,7 +59,7 @@ One big picture at a time. It scrolls with a finger, a mouse drag, the wheel, th
 - The path is striped in the ball's color as far as the player has come, and dotted beyond.
 - Banners split the story into three parts: First bounces, The long road and To the summit. Each shows its stars.
 - The chosen ball waits at the farthest open level. When a new level opens, it hops along the path to it.
-- Trees, umbrellas, snowmen and so on stand beside the path, different for each stage (`src/theme/scenery.ts`).
+- Behind the path is a picture of the stage's land seen from above. The path has its own shape on each stage: easy bends on grass, hairpins in the canyon, jumps on the moon and so on.
 - When the player's level is out of sight, a button leads back to it.
 - Each level has three stars, one each for finishing it on Easy, Medium and Hard.
 - One star on a level, from any difficulty, opens the next level.
@@ -251,6 +251,7 @@ The owner chose Phaser. Physics runs in Planck, which is separate from Phaser's 
 - Grass hills background: made with the Z-Image-Turbo model (Apache 2.0 license), seed 11, with this prompt: "Hand-painted gouache background for a 2D side-scrolling game, wide panorama of rolling green hills, layered soft meadows, small distant trees and a winding path, bright blue sky with a few soft brushed clouds, warm morning light, visible paint texture, calm lower third with simple hills, no characters, no text, no buildings, no frame"
 - All other backgrounds: painted by our own script, `tools/paint_places.py`.
 - Balls: painted by our own code, `src/theme/ballArt.ts`. Object pictures: drawn by our own code, `src/theme/pictures.ts`.
+- Land behind the story map: rendered by our own script, `tools/render_maps.py`, from generated terrain. No image model was used.
 - Logo and browser icon: drawn by our own script, `tools/make_logo.py`. A large copy is in `docs/logo.png`.
 - Lettering: Barlow Condensed (SIL Open Font License).
 - All effects and the seven songs: made by our own script, `tools/make_sounds.py`, which models how real objects ring, bounce and break. No recordings or samples are used.
