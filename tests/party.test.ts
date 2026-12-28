@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { LEVELS } from '../src/levels';
+import { ALL_LEVELS } from '../src/levels';
 import { BALL_RADIUS, STEP } from '../src/sim/constants';
 import type { GoalLevel } from '../src/sim/levelRun';
 import { MAX_PLAYERS, PartyRun, ROUNDS, startWidth, TURN_SECONDS } from '../src/sim/party';
@@ -28,7 +28,7 @@ test('a ball that hits another one pushes it and bounces back', () => {
 });
 
 test('balls never sink into each other or the ground at the start, on any level', () => {
-  for (const level of LEVELS) {
+  for (const { level } of ALL_LEVELS) {
     const p = party('together', MAX_PLAYERS, level);
     const before = p.players.map((s) => s.run.world.position);
     go(p, 1);

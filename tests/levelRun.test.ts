@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { LEVELS } from '../src/levels';
+import { ALL_LEVELS, LEVELS } from '../src/levels';
 import { BALL_RADIUS, STEP } from '../src/sim/constants';
 import { LevelRun, levelScore, type GoalLevel } from '../src/sim/levelRun';
 import { SURFACES } from '../src/sim/surface';
@@ -44,7 +44,7 @@ test('reaching the star wins and stops the clock', () => {
   expect(r.secondsLeft).toBe(left);
 });
 
-test.each(LEVELS.map((level, i) => [i + 1, level] as const))('coins and powerups in level %i are above the ground', (_, level) => {
+test.each(ALL_LEVELS.map(({ place, number, level }) => [place, number, level] as const))('coins and powerups in %s level %i are above the ground', (_, __, level) => {
   for (const c of [...level.coins, ...level.powerups]) {
     const i = level.ground.findIndex((p, n) => n > 0 && level.ground[n - 1].x < c.x && c.x <= p.x);
     const [a, b] = [level.ground[i - 1], level.ground[i]];
@@ -65,7 +65,7 @@ test('running out of time loses the coins', () => {
 });
 
 test('after a win the ball rolls on, but nothing more is counted', () => {
-  const run = new LevelRun({ ...LEVELS[0], coins: [{ x: 3, y: 0.4 }], star: { x: 0.5, y: 0.4 } }, SURFACES.grass);
+  const run = new LevelRun({ ...LEVELS.grass[0], coins: [{ x: 3, y: 0.4 }], star: { x: 0.5, y: 0.4 } }, SURFACES.grass);
   run.advance(STEP * 1000);
   expect(run.status).toBe('won');
   const left = run.secondsLeft;

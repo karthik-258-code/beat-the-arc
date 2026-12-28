@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { LEVELS } from '../src/levels';
+import { ALL_LEVELS } from '../src/levels';
 import { BALL_RADIUS, STEP } from '../src/sim/constants';
 import { Player } from '../src/sim/player';
 import { SURFACES } from '../src/sim/surface';
@@ -9,7 +9,7 @@ import { BallWorld } from '../src/sim/world';
 const flat = { ground: [{ x: -200, y: 0 }, { x: 200, y: 0 }], spawn: { x: 0, y: BALL_RADIUS }, killY: -10 };
 
 test('every level lasts one minute', () => {
-  expect(new Set(LEVELS.map((l) => l.seconds))).toEqual(new Set([60]));
+  expect(new Set(ALL_LEVELS.map(({ level }) => level.seconds))).toEqual(new Set([60]));
 });
 
 test('each win is scored alone, and its coins go into the wallet', () => {

@@ -1,6 +1,6 @@
 import { controls, keyLabel, type Action } from '../controls/Controls';
 import { boardsHtml, localLists } from '../flow/boards';
-import { LEVELS } from '../levels';
+import { fromId, levelId, PER_STAGE } from '../levels';
 import type { OnlineScores } from '../online/OnlineScores';
 import type { Leaderboard } from '../sim/leaderboard';
 import type { Difficulty } from '../sim/preview';
@@ -84,7 +84,7 @@ export class Menu {
     mode: 'story', ball: 'red', place: 'grass', difficulty: 'easy', tutorial: false, level: 0, power: 'powerball', side: 'left',
   };
   private player: Player | null = null;
-  /** What the leaderboard window shows. */
+  /** What the leaderboard window shows. The level is numbered over all stages. */
   private readonly scores = { level: 0, online: true };
   /** Waiting for a new key for this action. */
   private listening: Action | null = null;
@@ -142,8 +142,11 @@ export class Menu {
           <h2 id="board-title">Leaderboard</h2>
           <div class="side-choice" role="group" aria-label="Scores from">
             <button type="button" data-from="online">Everyone</button><button type="button" data-from="device">This device</button></div>
+          <div class="board-levels board-places" role="group" aria-label="Stage">
+            ${PLACES.map(({ id, name, art }) => `<button type="button" class="back" data-board-place="${id}"><img src="${art}" alt="">${name}</button>`).join('')}
+          </div>
           <div class="board-levels" role="group" aria-label="Level"><span aria-hidden="true">Level</span>
-            ${LEVELS.map((_, i) => `<button type="button" class="back" data-board="${i}" aria-label="Level ${i + 1}">${i + 1}</button>`).join('')}
+            ${Array.from({ length: PER_STAGE }, (_, i) => `<button type="button" class="back" data-board="${i}" aria-label="Level ${i + 1}">${i + 1}</button>`).join('')}
           </div>
           <div class="board-body" aria-live="polite"></div>
           <div class="level-actions">
@@ -191,20 +194,21 @@ export class Menu {
     find('.tutorial-button').addEventListener('click', () => this.play(true));
     find('.board-button').addEventListener('click', () => {
       this.board.reload();
-      this.scores.level = this.choice.level;
+      this.scores.level = levelId(this.choice.place, this.choice.level);
       void this.showBoard();
       find<HTMLDialogElement>('.board-dialog').showModal();
     });
     find('.board-dialog').addEventListener('click', (event) => {
-      const { board: level, from } = (event.target as HTMLElement).closest<HTMLElement>('button')?.dataset ?? {};
-      if (!level && !from) return;
-      if (level) this.scores.level = Number(level);
+      const { board: level, boardPlace, from } = (event.target as HTMLElement).closest<HTMLElement>('button')?.dataset ?? {};
+      if (!level && !boardPlace && !from) return;
+      const now = fromId(this.scores.level);
+      this.scores.level = levelId((boardPlace as PlaceId) ?? now.place, level ? Number(level) : now.level);
       if (from) this.scores.online = from === 'online';
       void this.showBoard();
     });
     find('.name-button').addEventListener('click', () => this.onName());
     find('.second-screen').addEventListener('click', () => window.open('?board', 'ball-board', 'popup,width=1280,height=720'));
-    this.map = new StoryMap(LEVELS.length, progress, () => {
+    this.map = new StoryMap(PER_STAGE, progress, levelId, () => {
       const ball = document.createElement('span');
       ball.className = 'ball';
       ball.dataset.ball = this.choice.ball;
@@ -288,14 +292,14 @@ export class Menu {
     button.hidden = !name;
   }
 
-  /** Someone new: nothing earned, bought or chosen from what the last player bought. */
-  newPlayer(player: Player): void {
-    this.owned.clear();
+  /** Switches to another player: their coins, and only the balls and stages they own. */
+  newPlayer(name: string, player: Player): void {
+    this.owned.open(name);
     for (const tab of ['ball', 'place'] as const) {
       if (!this.owned.has(REELS[tab].find((item) => item.id === this.choice[tab])!)) Object.assign(this.choice, { [tab]: REELS[tab][0].id });
     }
-    this.choice.mode = 'story';
     this.setPlayer(player);
+    this.openTab(this.tab);
   }
 
   /** What is chosen now, for joining a room from a link. */
@@ -321,9 +325,11 @@ export class Menu {
 
   private async showBoard(): Promise<void> {
     const { level, online } = this.scores;
-    for (const button of this.root.querySelectorAll<HTMLElement>('[data-board], [data-from]')) {
-      const { board, from } = button.dataset;
-      button.setAttribute('aria-pressed', String(from ? (from === 'online') === online : Number(board) === level));
+    const now = fromId(level);
+    for (const button of this.root.querySelectorAll<HTMLElement>('[data-board], [data-board-place], [data-from]')) {
+      const { board, boardPlace, from } = button.dataset;
+      const on = from ? (from === 'online') === online : boardPlace ? boardPlace === now.place : Number(board) === now.level;
+      button.setAttribute('aria-pressed', String(on));
     }
     const body = this.root.querySelector('.board-body')!;
     if (!online) {
@@ -359,10 +365,11 @@ export class Menu {
   private pickLevel(level: number): void {
     this.choice.level = level;
     this.dialog.querySelector('h2')!.textContent = `Level ${level + 1}`;
+    const id = levelId(this.choice.place, level);
     // Offers the easiest star that is still missing.
-    const next = STAR_FOR.find((difficulty) => !this.progress.has(level, difficulty)) ?? this.choice.difficulty;
+    const next = STAR_FOR.find((difficulty) => !this.progress.has(id, difficulty)) ?? this.choice.difficulty;
     for (const input of this.dialog.querySelectorAll<HTMLInputElement>('input[name=difficulty]')) {
-      const won = this.progress.has(level, input.value as Difficulty);
+      const won = this.progress.has(id, input.value as Difficulty);
       input.checked = input.value === next;
       input.setAttribute('aria-label', `${PATH_HELP.find((d) => d.id === input.value)!.name}, ${won ? 'star won' : 'no star yet'}`);
       input.parentElement!.querySelector('.star')!.toggleAttribute('data-on', won);

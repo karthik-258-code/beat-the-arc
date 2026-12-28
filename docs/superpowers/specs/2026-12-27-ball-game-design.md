@@ -37,6 +37,8 @@ The player is a ball in a 2D side view. The land has sharp mountains, slopes and
 
 Each stage changes how the ball moves. The dashed path always includes the stage's effects. The code calls a stage a place.
 
+Each stage has ten levels of its own, built for how the ball moves there: castles and dunes in the desert, tables of rock and drops in the canyon, islands in the clouds, long slides on ice, teeth of rock by the lava, craters and wide gaps on the moon. `src/levels/build.ts` has the pieces of land and `src/levels/stages.ts` puts them together. Grass hills keeps the first ten levels.
+
 | Stage | Ball movement |
 |---|---|
 | Grass hills | Medium bounce. Grass slows a rolling ball steadily. Blades bend as the ball passes. |
@@ -62,7 +64,7 @@ One big picture at a time. It scrolls with a finger, a mouse drag, the wheel, th
 - Behind the path is a picture of the stage's land seen from above. The path has its own shape on each stage: easy bends on grass, hairpins in the canyon, jumps on the moon and so on.
 - When the player's level is out of sight, a button leads back to it.
 - Each level has three stars, one each for finishing it on Easy, Medium and Hard.
-- One star on a level, from any difficulty, opens the next level.
+- One star on a level, from any difficulty, opens the next level. Stars are kept for each stage, and the first level of every stage is open.
 - Stars are kept on the device. Levels in rooms with other players do not give stars.
 - The map scrolls up and down on every screen.
 
@@ -84,7 +86,7 @@ One big picture at a time. It scrolls with a finger, a mouse drag, the wheel, th
 | Disco ball | 9 | | | |
 | Golden ball | 15 | | | |
 
-A level holds 12 to 15 coins, so one good run buys almost anything. Balls differ only in looks. Buying a ball or a stage uses coins but does not lower a score, unlike an upgrade. What is bought stays bought until the player leaves.
+A level holds 12 to 15 coins, so one good run buys almost anything. Balls differ only in looks. Buying a ball or a stage uses coins but does not lower a score, unlike an upgrade. What is bought is kept on the device under the player's username.
 
 ### Difficulty
 
@@ -125,7 +127,7 @@ The five powerups came from the owner, who also decided that players collect the
 - Each power has its own look, `src/scenes/PowerFx.ts`: fire for Powerball, a glowing spring for Super bounce, streaks and copies of the ball for Super speed, rings of air for Double jump, and a trail of copies back along the arc for Rewind. The edges of the screen light up in the power's color. In a room everyone sees everyone's effects.
 - On devices set to reduce motion, the screen does not shake or flash and there are fewer sparks.
 - Using one costs no score. The second jump of a double jump does not count as a jump. **(proposed)**
-- Upgrades last until the player leaves. Unused powers are lost when the level ends. **(proposed)**
+- Upgrades are kept with the player's username, like coins. Unused powers are lost when the level ends. **(proposed)**
 - The dashed path includes Powerball. **(proposed)**
 - Every level can be finished without powerups. **(proposed)**
 
@@ -148,16 +150,16 @@ The owner decided that a player plays one level at a time.
 4. At the star, it jumps up, spins and flies into the ball. The score screen follows: coins, jumps, score, and the place on this device and online. The score saves by itself.
 5. Choose Next level, Play again or Map. Nothing starts by itself.
 
-Coins from finished levels go into a wallet. Coins spent on upgrades come off the next winning score. After 45 seconds without a touch, the game returns to the title, and the wallet, upgrades, and bought balls and stages reset for the next player.
+Coins from finished levels go into a wallet. Coins spent on upgrades come off the next winning score. After 45 seconds without a touch, the game returns to the title and asks who is playing. Coins, upgrades, and bought balls and stages are kept on the device under each username, so they are back when the same name is entered, and every new name starts with nothing.
 
 Levels are fixed and hand-made, so every player gets the same challenge. There are ten: 1 teaches the jump, 2 adds buildings, 3 has tall peaks, 4 is a staircase, 5 rolls over hills, 6 crosses four gaps, 7 is a town to knock down, 8 goes into a pit and out again, 9 is all downhill, and 10 climbs to the summit with a bit of everything.
 
 ### Usernames and leaderboards
 
-- The game opens on a title screen: the logo over the chosen stage, and a box for the username, with the last one filled in. Play leads to the start page. The button under the coins changes the name. The name goes on both leaderboards and in rooms.
+- The game opens on a title screen: the logo over one land at sunset that holds all seven stages, a ball that keeps jumping onto a star, and a box for the username, with the last one filled in. `tools/render_cover.py` renders that picture. Play leads to the start page. The button under the coins changes the name. The name goes on both leaderboards and in rooms.
 - After 45 seconds without a touch the name is asked again, with the last one filled in, so the next person at a booth can type their own.
-- **This device:** the ten best runs for each level and difficulty, kept in the browser. It works without internet and is what the second screen shows.
-- **Everyone:** the ten best players for each level and difficulty, kept in a Supabase database. Each player appears once, with their best run.
+- **This device:** the ten best runs for each level of each stage, on each difficulty, kept in the browser. It works without internet and is what the second screen shows.
+- **Everyone:** the ten best players for each level of each stage, on each difficulty, kept in a Supabase database. Each player appears once, with their best run.
 - Runs finished without internet wait on the device and go online later.
 - There are no passwords. A name belongs to the device that took it first, which keeps a random secret. Clearing the browser's data loses the name.
 - The database tables are closed. The game can only call three functions, in `supabase/migrations`, which refuse scores no level allows. A person who studies the game could still send a made-up score within those limits.
@@ -166,7 +168,7 @@ Levels are fixed and hand-made, so every player gets the same challenge. There a
 ### Beat the pro
 
 - A pale ball, the ghost, replays the run to beat beside the player. Its name and score float above it.
-- Each level and difficulty has its own. The first is the computer's run, called Pro, with 550 to 1125 points depending on the level. It uses no powers or upgrades. `tools/make_pro_runs.mjs` records these runs again after a level or the physics changes.
+- Each level and difficulty has its own. The first is the computer's run, called Pro, with 300 to 1125 points depending on the level. It uses no powers or upgrades. `tools/make_pro_runs.mjs` records these runs again after a level or the physics changes.
 - A better run takes its place, by the same rules as the leaderboard, and carries that player's name. The next player races it.
 - The result screen says how many points the player is ahead or behind.
 - Staff clearing the boards also brings the computer's runs back.
@@ -196,7 +198,7 @@ The owner asked for this on December 28, 2026.
 
 - Saved on the booth machine. No internet is needed.
 - A separate board for each level and difficulty.
-- A second browser window shows the boards on another monitor, one level at a time, and jumps to a level when it gets a new score.
+- A second browser window shows the boards on another monitor, one level at a time, skips levels nobody has played, and jumps to a level when it gets a new score.
 - Staff reset the boards by holding R for three seconds in the second window, then confirming.
 
 ## Goals

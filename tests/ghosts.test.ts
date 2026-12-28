@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { LEVELS } from '../src/levels';
+import { ALL_LEVELS, LEVELS } from '../src/levels';
 import proRuns from '../src/levels/proRuns.json';
 import { BALL_RADIUS, STEP } from '../src/sim/constants';
 import { GHOSTS_KEY, Ghosts, ghostAt, PRO } from '../src/sim/ghosts';
@@ -54,7 +54,7 @@ test('a ghost moves smoothly, does not glide back after a fall, and leaves at th
 });
 
 test('a run records where the ball really was', () => {
-  const level = LEVELS[0];
+  const level = LEVELS.grass[0];
   const live = new LevelRun(level, SURFACES.grass);
   const seen: number[] = [];
   for (let i = 0; i < 240; i++) {
@@ -66,8 +66,10 @@ test('a run records where the ball really was', () => {
   for (let i = 0; i < 230; i += 7) expect(Math.abs(ghostAt(record, i * STEP)!.x - seen[i])).toBeLessThan(0.15);
 });
 
-test.each(LEVELS.map((level, i) => [i + 1, level] as const))('the computer run fits level %i', (n, level) => {
-  const pro = proRuns[n - 1];
+test('there is a computer run for every level', () => expect(proRuns).toHaveLength(ALL_LEVELS.length));
+
+test.each(ALL_LEVELS.map(({ place, number, level }, i) => [place, number, i, level] as const))('the computer run fits %s level %i', (_, __, i, level) => {
+  const pro = proRuns[i];
   expect([pro.track[0], pro.track[1]]).toEqual([expect.closeTo(level.spawn.x, 0), expect.closeTo(level.spawn.y, 0)]);
   const [x, y] = pro.track.slice(-2);
   expect(Math.hypot(x - level.star.x, y - level.star.y)).toBeLessThan(BALL_RADIUS + STAR_RADIUS + 0.02);

@@ -13,7 +13,8 @@ import { Ghosts } from './sim/ghosts';
 import { Leaderboard, type StoreLike } from './sim/leaderboard';
 import { Owned } from './sim/owned';
 import { Progress } from './sim/progress';
-import { LEVELS } from './levels';
+import { PER_STAGE } from './levels';
+import { Wallets } from './sim/wallets';
 import { sound } from './sound/Sound';
 
 // Reaching for localStorage can itself fail when a browser blocks it, so do it on each use.
@@ -40,14 +41,17 @@ function startGame(): void {
   game.scene.add('play', PlayScene, false);
 
   sound.listen();
-  const progress = new Progress(storage, LEVELS.length);
+  const progress = new Progress(storage, PER_STAGE);
   const online = new OnlineScores(storage);
-  const who = new NameDialog(storage, online, (name) => menu.setName(name));
+  const who = new NameDialog(storage, online, (name) => {
+    menu.setName(name);
+    flow.playAs(name);
+  });
   const menu = new Menu(
     board, online, new Owned(storage), progress,
     (choice) => flow.start(choice), (choice) => flow.party.open(choice), () => who.open(),
   );
-  const flow = new Flow(game, menu, board, ghosts, progress, online, who);
+  const flow = new Flow(game, menu, board, ghosts, progress, online, who, new Wallets(storage));
   // Runs from a visit without internet.
   void online.send();
   addEventListener('online', () => void online.send());

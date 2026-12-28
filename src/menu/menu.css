@@ -159,6 +159,9 @@
 .board-body { margin-bottom: 16px; }
 .board-levels { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 20px; }
 .menu .board-levels .back { flex: 1; min-width: 0; padding-inline: 0; }
+.board-levels.board-places { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 6px; }
+.menu .board-places .back { display: grid; gap: 3px; width: auto; align-content: start; min-width: 0; padding: 4px; font-size: 14px; line-height: 1.1; }
+.board-places img { width: 100%; height: 34px; object-fit: cover; object-position: 50% 80%; border-radius: 3px; }
 @media (max-width: 560px) {
   .board-levels { display: grid; grid-template-columns: repeat(5, 1fr); }
   .board-levels span { display: none; }

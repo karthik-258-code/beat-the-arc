@@ -62,17 +62,17 @@ export class StoryMap {
   private readonly trail: HTMLElement;
   private readonly land: HTMLElement;
   private readonly home: HTMLElement;
-  /** Where the ball stood when the map was last seen, so it can walk on from there. */
-  private seen: number | null = null;
+  /** Where the ball stood on each stage when its map was last seen, so it can walk on from there. */
+  private readonly seen = new Map<PlaceId, number>();
 
   constructor(
-    private readonly levels: number, private readonly progress: Progress,
+    private readonly levels: number, private readonly progress: Progress, private readonly id: (place: PlaceId, level: number) => number,
     private readonly ball: () => HTMLElement, private readonly place: () => PlaceStyle, onPick: (level: number) => void,
   ) {
     this.dialog.className = 'story-map';
     this.dialog.setAttribute('aria-labelledby', 'map-title');
     this.dialog.innerHTML = `
-      <header><button type="button" class="back">${icon('M15 4 7 12l8 8', 26)}Back</button><h2 id="map-title">Story</h2><span class="map-total"></span></header>
+      <header><button type="button" class="back">${icon('M15 4 7 12l8 8', 26)}Back</button><h2 id="map-title"></h2><span class="map-total"></span></header>
       <div class="trail"><div class="land"></div></div>
       <button type="button" class="back to-ball" hidden>Go to my level</button>`;
     this.trail = this.dialog.querySelector('.trail')!;
@@ -92,8 +92,18 @@ export class StoryMap {
     if (!this.dialog.open) this.dialog.showModal();
     this.draw();
     this.showBall('instant');
-    this.stop(this.progress.farthest).focus({ preventScroll: true });
+    this.stop(this.farthest).focus({ preventScroll: true });
     this.walk();
+  }
+
+  /** The number of this stage's first level, as stars are kept. */
+  private get first(): number {
+    return this.id(this.place().id, 0);
+  }
+
+  /** The farthest open level on this stage, counting from 0. */
+  private get farthest(): number {
+    return this.progress.farthest(this.first) - this.first;
   }
 
   private stop(level: number): HTMLElement {
@@ -101,12 +111,12 @@ export class StoryMap {
   }
 
   private showBall(behavior: ScrollBehavior): void {
-    this.stop(this.progress.farthest).scrollIntoView({ block: 'center', behavior });
+    this.stop(this.farthest).scrollIntoView({ block: 'center', behavior });
   }
 
   /** The way back shows up when the player's level is out of sight. */
   private offerHome(): void {
-    const stop = this.land.querySelector(`[data-stop="${this.progress.farthest}"]`)?.getBoundingClientRect();
+    const stop = this.land.querySelector(`[data-stop="${this.farthest}"]`)?.getBoundingClientRect();
     const view = this.trail.getBoundingClientRect();
     this.home.hidden = !stop || (stop.bottom > view.top && stop.top < view.bottom);
   }
@@ -135,8 +145,7 @@ export class StoryMap {
   private draw(): void {
     const { clientWidth: w, clientHeight: h } = this.trail;
     if (!this.dialog.open || !w || !h) return;
-    const { levels, progress, height } = this;
-    const here = progress.farthest;
+    const { levels, progress, height, first, farthest: here } = this;
     const focused = (document.activeElement as HTMLElement | null)?.dataset?.stop;
 
     this.land.style.cssText = `width:${w}px;height:${height}px;background-image:url("${this.place().map}");background-position:${this.place().id === 'sand' ? 74 : 50}% 50%`;
@@ -147,16 +156,17 @@ export class StoryMap {
       ${PARTS.map((part, i) => this.gate(part, i, w)).join('')}
       ${Array.from({ length: levels }, (_, i) => {
         const { x, y } = this.at(i);
-        const open = progress.isOpen(i);
-        const state = i === here ? ' data-here' : progress.stars(i) === 3 ? ' data-full' : '';
+        const open = progress.isOpen(first + i);
+        const state = i === here ? ' data-here' : progress.stars(first + i) === 3 ? ' data-full' : '';
         return `<div class="stop" style="left:${x.toFixed()}px;top:${y.toFixed()}px"${open ? ' data-open' : ''}${state}>
           ${i === levels - 1 ? `<span class="finish"${x > this.trail.clientWidth / 2 ? ' data-left' : ''}>${flagPic()}</span>` : ''}
-          <button type="button" data-stop="${i}" ${open ? '' : 'disabled'} aria-label="Level ${i + 1}, ${open ? `${progress.stars(i)} of 3 stars` : `locked. Win a star on level ${i} first`}">${i + 1}${open ? '' : `<i class="lock">${lockPic()}</i>`}</button>
-          ${open ? starsHtml(progress.stars(i)) : ''}</div>`;
+          <button type="button" data-stop="${i}" ${open ? '' : 'disabled'} aria-label="Level ${i + 1}, ${open ? `${progress.stars(first + i)} of 3 stars` : `locked. Win a star on level ${i} first`}">${i + 1}${open ? '' : `<i class="lock">${lockPic()}</i>`}</button>
+          ${open ? starsHtml(progress.stars(first + i)) : ''}</div>`;
       }).join('')}`;
     // The chosen ball waits at the farthest level.
     this.land.querySelector('.stop[data-here]')!.prepend(this.ball());
-    this.dialog.querySelector('.map-total')!.innerHTML = `${starPic()}<b>${progress.total} of ${levels * 3}</b>`;
+    this.dialog.querySelector('h2')!.textContent = this.place().name;
+    this.dialog.querySelector('.map-total')!.innerHTML = `${starPic()}<b>${progress.total(first)} of ${levels * 3}</b>`;
     if (focused) this.stop(Number(focused))?.focus({ preventScroll: true });
     this.offerHome();
   }
@@ -164,20 +174,21 @@ export class StoryMap {
   /** A sign over the path, where a part begins. */
   private gate({ name, from }: (typeof PARTS)[number], i: number, w: number): string {
     const to = PARTS[i + 1]?.from ?? this.levels;
-    const won = Array.from({ length: to - from }, (_, k) => this.progress.stars(from + k)).reduce((a, b) => a + b, 0);
+    const won = Array.from({ length: to - from }, (_, k) => this.progress.stars(this.first + from + k)).reduce((a, b) => a + b, 0);
     const t = from - (i ? 0.5 : 0.95);
     const { x } = this.at(t);
     const y = this.at(t).y + (PATHS[this.place().id].up?.(t) ?? 0);
-    return `<div class="gate" style="left:${clamp(x, 118, w - 118).toFixed()}px;top:${y.toFixed()}px"${this.progress.isOpen(from) ? ' data-open' : ''}>
+    return `<div class="gate" style="left:${clamp(x, 118, w - 118).toFixed()}px;top:${y.toFixed()}px"${this.progress.isOpen(this.first + from) ? ' data-open' : ''}>
       <b>${name}</b><span>${starPic()}${won} of ${(to - from) * 3}</span></div>`;
   }
 
   /** After a new level opens, the ball hops along the path to it. */
   private walk(): void {
-    const to = this.progress.farthest;
-    const from = this.seen;
-    this.seen = to;
-    if (from === null || from >= to || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const to = this.farthest;
+    const { id } = this.place();
+    const from = this.seen.get(id);
+    this.seen.set(id, to);
+    if (from === undefined || from >= to || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const ball = this.land.querySelector<HTMLElement>('.here')!;
     const end = this.at(to);
     const hops = 4 * (to - from);

@@ -8,12 +8,15 @@ const OLD_KEY = 'ball-game.unlocked.v1';
 /** One star for finishing a level on each of these. */
 export const STAR_FOR: Difficulty[] = ['easy', 'medium', 'hard'];
 
-/** Stars won in the story, kept on this device. One star on a level opens the next. */
+/**
+ * Stars won in the story, kept on this device. Every stage has `perStage` levels, and its first is always open.
+ * One star on a level opens the next. Levels are numbered over all stages, counting from 0.
+ */
 export class Progress {
   private readonly won = new Set<string>();
   private readonly alreadyOpen: number = 1;
 
-  constructor(private readonly store: StoreLike, private readonly levels: number) {
+  constructor(private readonly store: StoreLike, private readonly perStage: number) {
     try {
       this.alreadyOpen = Number(store.getItem(OLD_KEY)) || 1;
       const saved: unknown = JSON.parse(store.getItem(STORE_KEY) ?? '[]');
@@ -31,17 +34,19 @@ export class Progress {
     return STAR_FOR.filter((difficulty) => this.has(level, difficulty)).length;
   }
 
-  get total(): number {
-    return Array.from({ length: this.levels }, (_, i) => this.stars(i)).reduce((a, b) => a + b, 0);
+  /** Stars won on the stage that starts with this level. */
+  total(first: number): number {
+    return Array.from({ length: this.perStage }, (_, i) => this.stars(first + i)).reduce((a, b) => a + b, 0);
   }
 
   isOpen(level: number): boolean {
-    return level < this.levels && (level < this.alreadyOpen || level === 0 || this.stars(level - 1) > 0);
+    // Levels opened before there were stars are all on the first stage.
+    return level % this.perStage === 0 || level < Math.min(this.alreadyOpen, this.perStage) || this.stars(level - 1) > 0;
   }
 
-  /** The farthest level that can be played. */
-  get farthest(): number {
-    let level = this.levels - 1;
+  /** The farthest level that can be played on the stage that starts with this level. */
+  farthest(first: number): number {
+    let level = first + this.perStage - 1;
     while (!this.isOpen(level)) level--;
     return level;
   }

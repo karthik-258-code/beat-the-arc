@@ -1,5 +1,5 @@
 import type * as Phaser from 'phaser';
-import { LEVELS } from '../levels';
+import { LEVELS, PER_STAGE } from '../levels';
 import type { GameChoice } from '../menu/Menu';
 import {
   cleanCode, CODE_LENGTH, MAX_PLAYERS,
@@ -15,7 +15,7 @@ import { sound } from '../sound/Sound';
 import { ballById } from '../theme/balls';
 import { MODES, modeById } from '../theme/modes';
 import { starPic } from '../theme/pictures';
-import { placeById } from '../theme/places';
+import { placeById, type PlaceId } from '../theme/places';
 
 /** Time to see the last star or the clock run out. */
 const RESULT_PAUSE_MS = 1300;
@@ -33,6 +33,7 @@ export class PartyFlow {
   private results: { rows: PartyResult[]; members: Member[]; places: string } | null = null;
   /** The level on the screen. The host may already have picked another. */
   private level = 0;
+  private place: PlaceId = 'grass';
   private choice!: GameChoice;
   /** A level is on the screen, so the lobby stays out of the way. */
   private inLevel = false;
@@ -41,7 +42,7 @@ export class PartyFlow {
   constructor(private readonly game: Phaser.Game, private readonly events: {
     name: () => string; onLevel: () => void; onLeave: () => void;
     /** Puts a finished level on the leaderboards. Answers with what to tell the player. */
-    save: (level: number, result: PartyResult) => Promise<string>;
+    save: (place: PlaceId, level: number, result: PartyResult) => Promise<string>;
   }) {
     this.dialog.className = 'flow-panel party';
     this.dialog.setAttribute('aria-label', 'Play with others');
@@ -178,7 +179,8 @@ export class PartyFlow {
     this.events.onLevel();
     sound.setPlace(room.place);
     this.level = room.level;
-    const level = LEVELS[room.level];
+    this.place = room.place;
+    const level = LEVELS[room.place][room.level];
     this.run = new RemoteRun(level, this.you, SURFACES[room.place], this.link!.send);
     const setup: SceneSetup = {
       ball: room.members.find((m) => m.id === this.you)!.ball, place: room.place, difficulty: 'easy', level, number: room.level + 1,
@@ -191,7 +193,7 @@ export class PartyFlow {
   private async save(results: NonNullable<PartyFlow['results']>): Promise<void> {
     const mine = results.rows.find((row) => row.id === this.you);
     if (!mine?.won || mine.score <= 0) return;
-    results.places = await this.events.save(this.level, mine);
+    results.places = await this.events.save(this.place, this.level, mine);
     const line = this.results === results && this.dialog.querySelector('.places');
     if (line) line.innerHTML = results.places;
   }
@@ -205,7 +207,7 @@ export class PartyFlow {
     const link = `${room.address ?? location.origin}/?room=${room.code}`;
     const dot = (m?: Member) => `<i style="background:${ballById(m?.ball ?? 'red').main}"></i>`;
     const playing = room.playing.length > 0;
-    const next = results && host && room.level + 1 < LEVELS.length;
+    const next = results && host && room.level + 1 < PER_STAGE;
     const focused = this.dialog.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset : {};
     this.dialog.innerHTML = `${results ? this.resultsHtml(results) : `<h2>Room ${room.code}</h2>`}
       <div class="invite">${results ? `<b>Room ${room.code}</b>` : ''}<span>Join on another device: <b class="link">${safe(link)}</b></span>
@@ -213,7 +215,7 @@ export class PartyFlow {
       <ul class="members">${room.members.map((m) => `<li>${dot(m)}<span>${safe(m.name)}${m.id === you ? ' (you)' : ''}</span>${m.id === room.host ? '<small>host</small>' : ''}</li>`).join('')}
         ${room.members.length < MAX_PLAYERS ? `<li class="open">${room.members.length === 1 ? 'Waiting for others' : 'Room for more'}</li>` : ''}</ul>
       <div class="choices" role="group" aria-label="Mode">${MODES.filter((m) => m.id !== 'story').map((m) => `<button type="button" class="quiet" data-mode="${m.id}" aria-pressed="${m.id === room.mode}" ${host ? '' : 'disabled'}>${m.name}</button>`).join('')}</div>
-      <div class="choices numbers" role="group" aria-label="Level"><span aria-hidden="true">Level</span>${LEVELS.map((_, i) => `<button type="button" class="quiet" data-level="${i}" aria-label="Level ${i + 1}" aria-pressed="${i === room.level}" ${host ? '' : 'disabled'}>${i + 1}</button>`).join('')}</div>
+      <div class="choices numbers" role="group" aria-label="Level"><span aria-hidden="true">Level</span>${Array.from({ length: PER_STAGE }, (_, i) => `<button type="button" class="quiet" data-level="${i}" aria-label="Level ${i + 1}" aria-pressed="${i === room.level}" ${host ? '' : 'disabled'}>${i + 1}</button>`).join('')}</div>
       <p class="about">${placeById(room.place).name}. ${room.mode === 'turns' ? 'One jump each, in order.' : 'Everyone jumps whenever they like.'}${next && !playing ? ` Pick level ${room.level + 2} to move on.` : ''}</p>
       <div class="panel-actions"><button type="button" class="quiet" data-do="leave">Leave</button>
         ${playing ? '<p class="wait">A level is on. You join the next one.</p>'

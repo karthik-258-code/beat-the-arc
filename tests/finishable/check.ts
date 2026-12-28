@@ -10,7 +10,7 @@ const MS = STEP * 1000;
 
 /** An automatic player with no upgrades and no powerups. Each stage has its own file, so they run side by side. */
 export function checkStage(place: PlaceId): void {
-  test.each(LEVELS.map((level, i) => ({ level, number: i + 1 })))(`${placeById(place).name}: level $number can be finished in time with the base ball`, ({ level }) => {
+  test.each(LEVELS[place].map((level, i) => ({ level, number: i + 1 })))(`${placeById(place).name}: level $number can be finished in time with the base ball`, ({ level }) => {
     const run = new LevelRun(level, SURFACES[place]);
     const player = new AutoPlayer(run, SURFACES[place]);
     const tried: string[] = [];

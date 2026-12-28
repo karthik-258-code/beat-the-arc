@@ -1,10 +1,22 @@
+import cover from '../assets/art/cover.webp';
 import logo from '../assets/art/logo.webp';
 import type { OnlineScores } from '../online/OnlineScores';
 import type { StoreLike } from '../sim/leaderboard';
 import { cleanName, NAME_LENGTH } from '../sim/names';
+import { ballLight, ballSkin } from '../theme/ballArt';
+import { starPic } from '../theme/pictures';
 
 /** The same place the rooms kept their name before. */
 const NAME_KEY = 'ball-game.name.v1';
+
+/** The jump on the cover, in steps of its picture, which is 1600 by 900. */
+const ARC = 'M760 640Q855 90 950 325';
+
+/** The picture behind the title, with a ball that jumps over the land and lands on a star. */
+const scene = () => `<div class="cover" aria-hidden="true"><img src="${cover}" alt="" draggable="false">
+  <svg viewBox="0 0 1600 900"><path class="cover-arc" d="${ARC}" pathLength="100"/>
+    <g class="cover-star"><svg x="915" y="290" width="70" height="70" viewBox="0 0 100 100">${starPic()}</svg></g>
+    <g class="cover-ball" style="offset-path: path('${ARC}')"><image class="cover-skin" href="${ballSkin('red').toDataURL()}" x="-29" y="-29" width="58" height="58"/><image href="${ballLight('red').toDataURL()}" x="-29" y="-29" width="58" height="58"/></g></svg></div>`;
 
 /** The title screen. It asks who is playing. The name goes on every leaderboard and in rooms. */
 export class NameDialog {
@@ -33,12 +45,13 @@ export class NameDialog {
     this.then = then;
     this.visit++;
     this.dialog.classList.remove('leaving');
-    this.dialog.innerHTML = `<img class="logo" src="${logo}" alt="Beat the Arc" width="1100" height="850" draggable="false">
-      <form class="flow-panel party"><label class="field">Username
-        <input name="name" maxlength="${NAME_LENGTH * 2}" autocomplete="off" spellcheck="false" required></label>
+    this.dialog.innerHTML = `${scene()}<div class="title"><img class="logo" src="${logo}" alt="Beat the Arc" width="1100" height="850" draggable="false">
+      <form class="title-form"><label for="who">Username</label>
+        <div class="title-bar"><input id="who" name="name" maxlength="${NAME_LENGTH * 2}" autocomplete="off" spellcheck="false" required aria-describedby="who-about">
+          <button type="submit" class="go">Play</button></div>
         <p class="problem" role="alert"></p>
-        <p class="about">Everyone sees it on the leaderboard, so do not use your full name.</p>
-        <div class="panel-actions">${this.name ? '<button type="button" class="quiet">Back</button>' : ''}<button type="submit" class="go">Play</button></div></form>`;
+        <p id="who-about">Your coins stay with this name on this device. Everyone can see it, so do not use your full name.</p>
+        ${this.name ? '<button type="button" class="quiet">Back</button>' : ''}</form></div>`;
     const input = this.dialog.querySelector('input')!;
     input.value = this.name || this.last();
     input.addEventListener('change', () => (input.value = cleanName(input.value)));

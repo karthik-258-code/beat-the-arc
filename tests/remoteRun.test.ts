@@ -13,7 +13,7 @@ const snap = (at: number, balls: BallState[], over: Partial<Snapshot> = {}): Sna
 function view() {
   let now = 5000;
   const sent: ClientMessage[] = [];
-  const run = new RemoteRun(LEVELS[0], 1, SURFACES.grass, (m) => sent.push(m), () => now);
+  const run = new RemoteRun(LEVELS.grass[0], 1, SURFACES.grass, (m) => sent.push(m), () => now);
   return { run, sent, at: (t: number) => { now = 5000 + t; run.advance(); }, clock: (t: number) => (now = 5000 + t) };
 }
 
@@ -79,7 +79,7 @@ test('the dashed path shows where the server will really send the ball', () => {
   let now = 0;
   const room = new Room('BCDF', { mode: 'together', level: 0, place: 'canyon' });
   room.join({ name: 'A', ball: 'red', power: 'double' }, (m) => {
-    if (m.t === 'begin') run = new RemoteRun(LEVELS[0], 1, SURFACES.canyon, (c) => room.handle(1, c), () => now);
+    if (m.t === 'begin') run = new RemoteRun(LEVELS.canyon[0], 1, SURFACES.canyon, (c) => room.handle(1, c), () => now);
     if (m.t === 'snap') run!.receive(m);
   });
   room.handle(1, { t: 'start' });

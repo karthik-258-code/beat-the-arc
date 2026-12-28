@@ -1,5 +1,6 @@
 import './flow.css';
-import { LEVELS } from '../levels';
+import { ALL_LEVELS } from '../levels';
+import { placeById } from '../theme/places';
 import type { Ghosts } from '../sim/ghosts';
 import type { ScoreLists } from '../online/OnlineScores';
 import type { Leaderboard, Score } from '../sim/leaderboard';
@@ -43,18 +44,24 @@ export function showBoardWindow(board: Leaderboard, ghosts: Ghosts): void {
   document.body.append(page);
   let level = 0;
   let turn = 0;
+  /** Seventy boards are too many to wait for, so empty ones are skipped. */
+  const nextWithScores = (from: number) => {
+    const order = ALL_LEVELS.map((_, i) => (from + 1 + i) % ALL_LEVELS.length);
+    return order.find((i) => Object.values(localLists(board, i)).some((list) => list.length)) ?? (from + 1) % ALL_LEVELS.length;
+  };
   const draw = () => {
-    page.innerHTML = `<h1>Level ${level + 1} leaderboard</h1>${boardsHtml(localLists(board, level))}`;
+    const { place, number } = ALL_LEVELS[level];
+    page.innerHTML = `<h1>${placeById(place).name}, level ${number}</h1>${boardsHtml(localLists(board, level))}`;
     clearTimeout(turn);
     turn = window.setTimeout(() => {
-      level = (level + 1) % LEVELS.length;
+      level = nextWithScores(level);
       draw();
     }, TURN_MS);
   };
   draw();
   addEventListener('storage', (event) => {
     if (event.key !== null && event.key !== SCORES_KEY) return;
-    const before = LEVELS.map((_, i) => boardsHtml(localLists(board, i)));
+    const before = ALL_LEVELS.map((_, i) => boardsHtml(localLists(board, i)));
     board.reload();
     // Show the level that just got a new score.
     const changed = before.findIndex((html, i) => html !== boardsHtml(localLists(board, i)));

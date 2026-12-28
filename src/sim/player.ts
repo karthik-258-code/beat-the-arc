@@ -3,12 +3,14 @@ import { NO_UPGRADES, UPGRADE_PRICES, type UpgradeId, type UpgradeLevels } from 
 
 export type LevelResult = { won: boolean; coins: number; jumps: number };
 
-/** One person at the game: their coins and upgrades, kept between levels until they walk away. */
+/** One person at the game: their coins and upgrades. */
 export class Player {
   coins = 0;
   /** Coins spent since the last win. They come off the next winning score. */
   owed = 0;
   readonly upgrades: UpgradeLevels = { ...NO_UPGRADES };
+  /** Called after coins or upgrades change, so they can be saved. */
+  onChange: (() => void) | null = null;
 
   /** Banks the coins and returns the score for this level. */
   finishLevel({ won, coins, jumps }: LevelResult): number {
@@ -16,6 +18,7 @@ export class Player {
     const score = levelScore(coins - this.owed, jumps);
     this.coins += coins;
     this.owed = 0;
+    this.onChange?.();
     return score;
   }
 
@@ -28,6 +31,7 @@ export class Player {
   pay(price: number): boolean {
     if (price > this.coins) return false;
     this.coins -= price;
+    this.onChange?.();
     return true;
   }
 
@@ -37,6 +41,7 @@ export class Player {
     this.coins -= price;
     this.owed += price;
     this.upgrades[id]++;
+    this.onChange?.();
     return true;
   }
 }

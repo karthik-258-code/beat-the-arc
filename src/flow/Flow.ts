@@ -1,6 +1,6 @@
 import './flow.css';
 import type * as Phaser from 'phaser';
-import { LEVELS } from '../levels';
+import { levelId, LEVELS, PER_STAGE } from '../levels';
 import type { GameChoice, Menu } from '../menu/Menu';
 import { starsHtml } from '../menu/StoryMap';
 import type { SceneSetup } from '../scenes/PlayScene';
@@ -8,12 +8,13 @@ import type { Leaderboard, Score } from '../sim/leaderboard';
 import { PRO, type Ghost, type Ghosts } from '../sim/ghosts';
 import { COIN_VALUE, JUMP_COST, type LevelRun } from '../sim/levelRun';
 import { Player } from '../sim/player';
+import type { Wallets } from '../sim/wallets';
 import type { Progress } from '../sim/progress';
 import { timingSummary, type Timing } from '../sim/timing';
 import { NO_UPGRADES } from '../sim/upgrades';
 import { sound } from '../sound/Sound';
 import { starPic } from '../theme/pictures';
-import { PLACES } from '../theme/places';
+import { placeById, PLACES, type PlaceId } from '../theme/places';
 import type { OnlineScores, Saved } from '../online/OnlineScores';
 import { boardsHtml, localLists } from './boards';
 import type { NameDialog } from './NameDialog';
@@ -49,6 +50,7 @@ function raceText(points: number, rival: Ghost, newBest: boolean): string {
 export class Flow {
   readonly party: PartyFlow;
   private player = new Player();
+  private playing = '';
   private choice!: GameChoice;
   private panel: HTMLElement | null = null;
   private lastTouch = performance.now();
@@ -60,12 +62,12 @@ export class Flow {
   constructor(
     private readonly game: Phaser.Game, private readonly menu: Menu,
     private readonly board: Leaderboard, private readonly ghosts: Ghosts, private readonly progress: Progress,
-    private readonly online: OnlineScores, private readonly who: NameDialog,
+    private readonly online: OnlineScores, private readonly who: NameDialog, private readonly wallets: Wallets,
   ) {
     menu.setPlayer(this.player);
     this.party = new PartyFlow(game, { 
       name: () => who.name,
-      save: (level, { score, jumps, seconds }) => this.saveRoomScore(level, { name: who.name, score, jumps, seconds }),
+      save: (place, level, { score, jumps, seconds }) => this.saveRoomScore(place, level, { name: who.name, score, jumps, seconds }),
       onLevel: () => menu.hide(), onLeave: () => this.toMenu(),
     });
     game.events.on('level-done', (run: LevelRun, timings: Timing[]) => (this.demo === null ? this.levelDone(run, timings) : this.nextDemo()));
@@ -81,12 +83,25 @@ export class Flow {
     setInterval(() => this.checkIdle(), 1000);
   }
 
+  /** This player is here now, with the coins, upgrades, balls and stages kept under their name. */
+  playAs(name: string): void {
+    if (name === this.playing) return;
+    this.playing = name;
+    this.player = name ? this.wallets.open(name) : new Player();
+    this.menu.newPlayer(name, this.player);
+  }
+
+  /** The number of the chosen level on the boards. */
+  private get id(): number {
+    return levelId(this.choice.place, this.choice.level);
+  }
+
   start(choice: GameChoice): void {
     this.choice = choice;
     this.demo = null;
     this.closePanel();
     (document.activeElement as HTMLElement | null)?.blur();
-    const level = choice.tutorial ? null : LEVELS[choice.level];
+    const level = choice.tutorial ? null : LEVELS[choice.place][choice.level];
     this.levelOn = level !== null;
     sound.setPlace(choice.place);
     const setup: SceneSetup = {
@@ -98,7 +113,7 @@ export class Flow {
       upgrades: choice.tutorial ? NO_UPGRADES : { ...this.player.upgrades },
       owed: this.player.owed,
       power: choice.power,
-      ghost: level && this.ghosts.best(choice.level, choice.difficulty),
+      ghost: level && this.ghosts.best(this.id, choice.difficulty),
       side: choice.side,
       demo: false,
     };
@@ -118,8 +133,7 @@ export class Flow {
 
   private checkIdle(): void {
     if (this.party.active || this.levelOn || this.demo !== null || document.hidden || performance.now() - this.lastTouch < IDLE_MS) return;
-    this.player = new Player();
-    this.menu.newPlayer(this.player);
+    this.playAs('');
     this.who.forget();
     this.closePanel();
     this.menu.hide();
@@ -144,8 +158,8 @@ export class Flow {
       ball: DEMO_BALLS[n % DEMO_BALLS.length],
       place,
       difficulty: 'easy',
-      level: LEVELS[n % LEVELS.length],
-      number: (n % LEVELS.length) + 1,
+      level: LEVELS[place][n % PER_STAGE],
+      number: (n % PER_STAGE) + 1,
       upgrades: NO_UPGRADES,
       owed: 0,
       power: 'powerball',
@@ -157,7 +171,7 @@ export class Flow {
   }
 
   private levelDone(run: LevelRun, timings: Timing[]): void {
-    const { player, choice, board, ghosts } = this;
+    const { player, choice, board, ghosts, id } = this;
     this.levelOn = false;
     this.lastTouch = performance.now();
     const won = run.status === 'won';
@@ -165,20 +179,20 @@ export class Flow {
     const { jumps } = run.world;
     const spent = player.owed;
     const points = player.finishLevel({ won, coins, jumps });
-    if (won) this.progress.win(choice.level, choice.difficulty);
+    if (won) this.progress.win(id, choice.difficulty);
 
     board.reload();
     const score: Score = { name: this.who.name, score: points, jumps, seconds: run.level.seconds - run.secondsLeft };
-    const rank = won ? board.rank(choice.level, choice.difficulty, score) : null;
-    const rival = ghosts.best(choice.level, choice.difficulty);
-    const newBest = won && ghosts.offer(choice.level, choice.difficulty, { ...score, track: run.track });
+    const rank = won ? board.rank(id, choice.difficulty, score) : null;
+    const rival = ghosts.best(id, choice.difficulty);
+    const newBest = won && ghosts.offer(id, choice.difficulty, { ...score, track: run.track });
     const timing = timingSummary(timings);
     const timingLine = timing && `<p class="timing">${timing}</p>`;
-    const hasNext = this.progress.isOpen(choice.level + 1);
+    const hasNext = choice.level + 1 < PER_STAGE && this.progress.isOpen(id + 1);
     const minus = (n: number) => (n ? `-${n}` : '0');
     const panel = this.openPanel(won ? `
       <h2>${starPic()}${newBest ? `You beat ${rivalName(rival)}` : `Level ${choice.level + 1} complete`}</h2>
-      ${starsHtml(this.progress.stars(choice.level))}
+      ${starsHtml(this.progress.stars(id))}
       <p>${raceText(points, rival, newBest)}</p>
       <dl>
         <div><dt>Coins ${coins}</dt><dd>${coins * COIN_VALUE}</dd></div>
@@ -211,7 +225,7 @@ export class Flow {
 
   /** On this device first, so the score is safe without internet. Then online. */
   private async saveScore(panel: HTMLElement, score: Score): Promise<void> {
-    const { board, choice: { level, difficulty } } = this;
+    const { board, choice: { difficulty }, id: level } = this;
     board.add(level, difficulty, score);
     const show = (lists: ReturnType<typeof localLists>) => {
       const mine = lists[difficulty].find((s) => (['name', 'score', 'jumps'] as const).every((k) => s[k] === score[k]) && Math.abs(s.seconds - score.seconds) < 0.01);
@@ -226,13 +240,14 @@ export class Flow {
   }
 
   /** Rooms show the whole path, so their scores go on the Easy boards. */
-  private async saveRoomScore(level: number, score: Score): Promise<string> {
+  private async saveRoomScore(place: PlaceId, number: number, score: Score): Promise<string> {
     const { board } = this;
+    const level = levelId(place, number);
     board.reload();
     const rank = board.rank(level, 'easy', score);
     board.add(level, 'easy', score);
     const online = onlineText(await this.online.save(level, 'easy', score), score.name);
-    return `Level ${level + 1}, Easy: ${rank ? `you are <b>${ordinal(rank)}</b> on this device. ` : ''}${online}`;
+    return `${placeById(place).name}, level ${number + 1}, Easy: ${rank ? `you are <b>${ordinal(rank)}</b> on this device. ` : ''}${online}`;
   }
 
   private openPanel(html: string): HTMLElement {

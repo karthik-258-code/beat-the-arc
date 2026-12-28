@@ -27,27 +27,64 @@
 .rank { margin-top: 16px; }
 .rank:empty { display: none; }
 
-/* The title screen: the logo over the chosen stage, then who is playing. */
+/* The title screen: one land with every stage in it, the logo over its sky, then who is playing. */
 .title-screen {
-  inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; box-sizing: border-box; border: 0; overflow: auto;
-  padding: 24px 16px max(24px, env(safe-area-inset-bottom)); background: linear-gradient(#0a0e1400 55%, #0a0e14a8), var(--art) 50% 60% / cover; color: #fff; outline: 0;
+  inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; box-sizing: border-box; border: 0; padding: 0; overflow: hidden auto;
+  background: #6d5a8c; color: #fff; font: 600 18px/1.3 var(--type); outline: 0; user-select: none;
 }
-.title-screen[open] { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: min(28px, 3dvh); }
-.logo { width: min(620px, 92vw, (100dvh - 330px) * 1.29); height: auto; filter: drop-shadow(0 12px 14px #0005); animation: logo-in .6s cubic-bezier(.2, 1.3, .4, 1); user-select: none; }
-.title-screen form { position: static; transform: none; width: min(440px, 100%); }
-.title-screen .problem { margin: 10px 0 0; }
-.title-screen .about { margin: 10px 0 0; font-size: 17px; }
+/* Fills the screen and keeps its shape, so the jump stays where it is on the picture. */
+.cover {
+  --wide: max(100vw, 100dvh * 16 / 9); --high: max(100dvh, 100vw * 9 / 16); --across: .5;
+  position: fixed; width: var(--wide); height: var(--high); left: calc((100vw - var(--wide)) * var(--across)); top: calc((100dvh - var(--high)) * .6);
+}
+.cover > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cover-arc { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; stroke-dasharray: .1 4.9; filter: drop-shadow(0 1px 2px #2008); }
+.cover-star { transform-origin: 950px 325px; filter: drop-shadow(0 3px 5px #3008); animation: cover-star 5.5s linear infinite; }
+.cover-ball { offset-rotate: 0deg; offset-distance: 100%; filter: drop-shadow(0 4px 5px #2006); animation: cover-jump 5.5s linear infinite; }
+.cover-skin { animation: cover-roll 5.5s linear infinite; }
+/* The ball waits, jumps, takes the star, and starts again. The steps in time follow a real throw: slow at the top. */
+@keyframes cover-jump {
+  0% { offset-distance: 0%; opacity: 0; } 5%, 18% { offset-distance: 0%; opacity: 1; animation-timing-function: cubic-bezier(.2, .65, .55, 1); }
+  36% { offset-distance: 58%; animation-timing-function: cubic-bezier(.45, 0, .85, .5); } 48%, 88% { offset-distance: 100%; opacity: 1; } 94%, 100% { offset-distance: 100%; opacity: 0; }
+}
+@keyframes cover-star { 0%, 46% { transform: scale(1); } 50% { transform: scale(1.5); opacity: 1; } 55%, 94% { transform: scale(0); opacity: 0; } 95% { transform: scale(0); } 100% { transform: scale(1); } }
+@keyframes cover-roll { 0%, 18% { transform: rotate(0); } 48%, 100% { transform: rotate(400deg); } }
+.title {
+  position: relative; display: flex; flex-direction: column; justify-content: safe center; gap: min(26px, 3dvh); box-sizing: border-box; min-height: 100dvh;
+  width: min(43vw, 600px); margin-left: clamp(16px, 4vw, 72px); padding: 16px 0;
+}
+.logo { width: min(100%, (100dvh - 220px) * 1.29); height: auto; margin-inline: auto; filter: drop-shadow(0 12px 14px #0005); animation: logo-in .6s cubic-bezier(.2, 1.3, .4, 1); }
+.title-form { width: min(440px, 100%); margin-inline: auto; }
+.title-form label { display: block; margin: 0 0 6px 4px; font-size: 20px; text-shadow: 0 1px 4px #201028; }
+.title-bar { display: flex; border: 4px solid #2a1c2e; border-radius: 8px; background: #2a1c2e; box-shadow: 0 8px 22px #20102866; }
+.title-bar input { flex: 1; min-width: 0; box-sizing: border-box; padding: 8px 14px; border: 0; border-radius: 4px 0 0 4px; background: #fffaf0; color: #2a1c2e; font: 700 26px/1.2 var(--type); user-select: text; }
+.title-bar .go { padding: 8px 26px; border: 0; border-left: 4px solid #2a1c2e; border-radius: 0 4px 4px 0; background: #e02a20; color: #fff; font: 700 28px/1.2 var(--type); box-shadow: inset 0 3px 0 #fff5, inset 0 -6px 0 #0003; cursor: pointer; touch-action: manipulation; }
+.title-bar .go:disabled { filter: saturate(.4); cursor: wait; }
+.title-form :is(input, button):focus-visible { outline: 4px solid #fff; outline-offset: 3px; position: relative; }
+.title-form p { margin: 10px 4px 0; font-size: 16px; text-shadow: 0 1px 2px #201028, 0 0 8px #201028; }
+.title-form .problem { width: fit-content; padding: 4px 10px; border-radius: 4px; background: #2a1c2e; color: #ffd23f; font-size: 18px; text-shadow: none; }
+.title-form .problem:empty { display: none; }
+.title-form .quiet { margin-top: 12px; padding: 6px 20px; border: 3px solid #2a1c2e; border-radius: 6px; background: linear-gradient(#56606a, #2d3339); color: #fff; font: 600 20px var(--type); cursor: pointer; }
 @keyframes logo-in { from { opacity: 0; transform: translateY(-60px) scale(.8); } }
 .title-screen.leaving { animation: title-out .42s ease-in forwards; pointer-events: none; }
 .title-screen.leaving .logo { animation: logo-out .42s ease-in forwards; }
 @keyframes title-out { 40% { opacity: 1; } to { opacity: 0; } }
 @keyframes logo-out { to { transform: translateY(-40dvh) scale(1.25) rotate(-6deg); } }
-@media (max-height: 520px) and (orientation: landscape) {
-  .title-screen[open] { flex-direction: row; justify-content: center; gap: 24px; }
-  .logo { width: min(46vw, (100dvh - 48px) * 1.29); }
-  .title-screen form { width: min(360px, 44vw); }
+/* On an upright screen the logo is in the sky and the name is on the grass, with the jump between them. */
+@media (max-aspect-ratio: 1/1) {
+  .cover { --across: .6; }
+  .title { width: auto; margin: 0; padding: 14px 16px max(20px, env(safe-area-inset-bottom)); justify-content: space-between; }
+  .logo { width: min(74vw, 34dvh); }
+  .title-form { width: min(480px, 100%); }
 }
-@media (prefers-reduced-motion: reduce) { .logo { animation: none; } }
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .title { gap: 6px; padding: 8px 0; }
+  .logo { width: min(100%, (100dvh - 170px) * 1.29); }
+  .title-form label { margin-bottom: 2px; font-size: 17px; }
+  .title-bar input, .title-bar .go { padding-block: 4px; font-size: 22px; }
+  .title-form p { margin-top: 6px; font-size: 14px; line-height: 1.2; }
+}
+@media (prefers-reduced-motion: reduce) { .logo, .cover-ball, .cover-skin, .cover-star { animation: none; } .cover-ball { offset-distance: 45%; } }
 
 /* Rooms for playing with others */
 .party { margin: 0; }

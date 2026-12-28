@@ -125,7 +125,7 @@ export class Room {
 
   private begin(): void {
     const { level, place, mode } = this.setup;
-    this.run = new PartyRun(LEVELS[level], SURFACES[place], mode, this.seats.map(({ id, power }) => ({ id, power })));
+    this.run = new PartyRun(LEVELS[place][level], SURFACES[place], mode, this.seats.map(({ id, power }) => ({ id, power })));
     this.steps = 0;
     this.lastBlocks = '';
     this.smashed = [];
@@ -184,9 +184,10 @@ export class Room {
 }
 
 function checkSetup({ mode, level, place }: Setup): Setup {
+  const stage = PLACES.find((p) => p.id === place)?.id ?? 'grass';
   return {
     mode: mode === 'turns' ? 'turns' : 'together',
-    level: Number.isInteger(level) && LEVELS[level] ? level : 0,
-    place: PLACES.find((p) => p.id === place)?.id ?? 'grass',
+    level: Number.isInteger(level) && LEVELS[stage][level] ? level : 0,
+    place: stage,
   };
 }
