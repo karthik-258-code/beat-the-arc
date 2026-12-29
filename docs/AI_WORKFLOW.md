@@ -32,7 +32,7 @@ Open the folder, run `npm install`, and choose a button from the run menu at the
 
 ### December 29, 2026
 
-- Inspected all 83 TypeScript files in `src`, a few at a time, because WebStorm timed out on 25 at once.
+- Inspected all 85 TypeScript files in `src`, a few at a time, because WebStorm timed out on 25 at once.
 - **Fixed:** in `src/server/main.ts`, a missing file threw an error only so that the same function could catch it. It now answers "Not found" directly. An inspection afterwards found nothing.
 - **Kept, with a reason:**
   - `src/server/Room.ts` compares a value with `true`, which WebStorm calls pointless. The value comes from the network, so it can be anything. A comment says so now.
