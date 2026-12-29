@@ -98,6 +98,7 @@ export class Room {
   /** From the big screen of a booth. */
   handleScreen(message: ClientMessage): void {
     if (message.t === 'hold') {
+      // This comes from the network, so it can be anything.
       this.held = message.on === true;
       if (this.held) this.countdown = null;
       this.planRace();
