@@ -156,13 +156,18 @@ Levels are fixed and hand-made, so every player gets the same challenge. There a
 
 ### Usernames and leaderboards
 
-- The game opens on a title screen: the logo over one land at sunset that holds all seven stages, a ball that keeps jumping onto a star, and a box for the username, with the last one filled in. `tools/render_cover.py` renders that picture. Play leads to the start page. The button under the coins changes the name. The name goes on both leaderboards and in rooms.
+- The game opens on a title screen: the logo over one land at sunset that holds all seven stages, a ball that keeps jumping onto a star, and boxes for the username and birthday, with the last name filled in. `tools/render_cover.py` renders that picture. Play leads to the start page. The button under the coins changes the name. The name goes on both leaderboards and in rooms.
 - After 45 seconds without a touch the name is asked again, with the last one filled in, so the next person at a booth can type their own.
 - **This device:** the ten best runs for each level of each stage, on each difficulty, kept in the browser. It works without internet and is what the second screen shows.
 - **Everyone:** the ten best players for each level of each stage, on each difficulty, kept in a Supabase database. Each player appears once, with their best run.
 - Runs finished without internet wait on the device and go online later.
-- There are no passwords. A name belongs to the device that took it first, which keeps a random secret. Clearing the browser's data loses the name.
-- The database tables are closed. The game can only call three functions, in `supabase/migrations`, which refuse scores no level allows. A person who studies the game could still send a made-up score within those limits.
+- **Signing in:** the owner decided on a name and a birthday, typed as four digits, day and month. A free name is signed up. A known name needs the same four digits and then works on any device, so its scores go to one player.
+- A birthday is easy to guess, so this only keeps names apart. It must not protect anything of value. Five wrong tries close a name for 10 minutes, and later for up to an hour.
+- The database keeps a bcrypt hash of the four digits. The device never stores them. It keeps a random secret, which the database accepts for later scores once the device has signed in.
+- Names from before there were birthdays get theirs the next time their own device signs in.
+- Without internet nobody can check the birthday. The game can still be played, and the name is checked when the first score goes out.
+- Coins, upgrades, stars, and bought balls and stages stay on the device. They do not follow the name.
+- The database tables are closed. The game can only call four functions, in `supabase/migrations`, which refuse scores no level allows. A person who studies the game could still send a made-up score within those limits.
 - Scores from rooms are saved too, on the Easy boards, because rooms show the whole path.
 
 ### Beat the pro

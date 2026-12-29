@@ -64,12 +64,15 @@ test('two runs finished at once both get their own answer', async () => {
   expect(await Promise.all([online.save(0, 'easy', run(100)), online.save(0, 'easy', run(200)), online.save(0, 'easy', run(300))])).toEqual([1, 2, 3]);
 });
 
-test('names: free, taken, or no internet, always with the same secret', async () => {
+test('signing in: every answer, or no internet, always with the same secret', async () => {
   const store = memory();
-  const { calls, request } = server((_, body) => body.p_name === 'Ann');
-  expect(await new OnlineScores(store, request).claim('Ann')).toBe('ok');
-  expect(await new OnlineScores(store, request).claim('Bob')).toBe('taken');
-  expect(await new OnlineScores(store, server(noInternet).request).claim('Ann')).toBe('offline');
+  const { calls, request } = server((_, body) => (body.p_name === 'Ann' ? (body.p_code === '0503' ? 'ok' : 'wrong') : body.p_name === 'Bob' ? 'new' : '?'));
+  expect(await new OnlineScores(store, request).signIn('Ann', '0503')).toBe('ok');
+  expect(await new OnlineScores(store, request).signIn('Ann', '0504')).toBe('wrong');
+  expect(await new OnlineScores(store, request).signIn('Bob', '0503')).toBe('new');
+  // An answer this version does not know must not lock anyone out.
+  expect(await new OnlineScores(store, request).signIn('Cat', '0503')).toBe('offline');
+  expect(await new OnlineScores(store, server(noInternet).request).signIn('Ann', '0503')).toBe('offline');
   expect(calls[0].p_secret).toMatch(/^[0-9a-f]{32}$/);
   expect(calls[1].p_secret).toBe(calls[0].p_secret);
   expect(await new OnlineScores(store, server(() => 0).request).save(0, 'easy', run(100))).toBe('taken');

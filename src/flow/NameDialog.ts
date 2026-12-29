@@ -1,6 +1,6 @@
 import cover from '../assets/art/cover.webp';
 import logo from '../assets/art/logo.webp';
-import type { OnlineScores } from '../online/OnlineScores';
+import type { OnlineScores, SignIn } from '../online/OnlineScores';
 import type { StoreLike } from '../sim/leaderboard';
 import { cleanName, NAME_LENGTH } from '../sim/names';
 import { ballLight, ballSkin } from '../theme/ballArt';
@@ -18,7 +18,13 @@ const scene = () => `<div class="cover" aria-hidden="true"><img src="${cover}" a
     <g class="cover-star"><svg x="915" y="290" width="70" height="70" viewBox="0 0 100 100">${starPic()}</svg></g>
     <g class="cover-ball" style="offset-path: path('${ARC}')"><image class="cover-skin" href="${ballSkin('red').toDataURL()}" x="-29" y="-29" width="58" height="58"/><image href="${ballLight('red').toDataURL()}" x="-29" y="-29" width="58" height="58"/></g></svg></div>`;
 
-/** The title screen. It asks who is playing. The name goes on every leaderboard and in rooms. */
+const PROBLEMS: Partial<Record<SignIn, (name: string) => string>> = {
+  wrong: (name) => `${name} has another birthday. Try again, or choose another name.`,
+  locked: (name) => `Too many wrong tries for ${name}. Wait a while, or choose another name.`,
+  taken: (name) => `${name} belongs to another device. Sign in there once, or choose another name.`,
+};
+
+/** The title screen. It asks who is playing, and signs them up or in. The name goes on every leaderboard and in rooms. */
 export class NameDialog {
   /** Empty until someone has said who they are. */
   name = '';
@@ -46,23 +52,26 @@ export class NameDialog {
     this.visit++;
     this.dialog.classList.remove('leaving');
     this.dialog.innerHTML = `${scene()}<div class="title"><img class="logo" src="${logo}" alt="Beat the Arc" width="1100" height="850" draggable="false">
-      <form class="title-form"><label for="who">Username</label>
-        <div class="title-bar"><input id="who" name="name" maxlength="${NAME_LENGTH * 2}" autocomplete="off" spellcheck="false" required aria-describedby="who-about">
+      <form class="title-form"><label for="who">Username</label><label for="code">Birthday</label>
+        <div class="title-bar"><input id="who" name="name" maxlength="${NAME_LENGTH * 2}" autocomplete="username" spellcheck="false" required aria-describedby="who-about">
+          <input id="code" name="code" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="DDMM" title="Four digits: day and month" autocomplete="current-password" required aria-describedby="who-about">
           <button type="submit" class="go">Play</button></div>
         <p class="problem" role="alert"></p>
-        <p id="who-about">Your coins stay with this name on this device. Everyone can see it, so do not use your full name.</p>
+        <p id="who-about">5 March is 0503. New here? This signs you up. Everyone sees your name, so do not use your full name. Coins stay on this device.</p>
         ${this.name ? '<button type="button" class="quiet">Back</button>' : ''}</form></div>`;
-    const input = this.dialog.querySelector('input')!;
+    const input = this.dialog.querySelector<HTMLInputElement>('#who')!;
+    const code = this.dialog.querySelector<HTMLInputElement>('#code')!;
+    code.addEventListener('input', () => (code.value = code.value.replace(/[^0-9]/g, '')));
     input.value = this.name || this.last();
     input.addEventListener('change', () => (input.value = cleanName(input.value)));
     this.dialog.querySelector('.quiet')?.addEventListener('click', () => this.dialog.close());
     this.dialog.querySelector('form')!.addEventListener('submit', (event) => {
       event.preventDefault();
-      void this.take(cleanName(input.value).trim());
+      void this.take(cleanName(input.value).trim(), code.value);
     });
     this.dialog.showModal();
-    // A name is there already, so do not bring up a phone's keyboard.
-    if (input.value && !this.name) this.dialog.querySelector<HTMLElement>('.go')!.focus();
+    // A name is there already, so only the birthday is missing.
+    if (input.value && !this.name) code.focus();
     else input.select();
   }
 
@@ -72,7 +81,7 @@ export class NameDialog {
     this.dialog.close();
   }
 
-  private async take(name: string): Promise<void> {
+  private async take(name: string, code: string): Promise<void> {
     const problem = this.dialog.querySelector('.problem')!;
     const button = this.dialog.querySelector<HTMLButtonElement>('.go')!;
     if (!name) {
@@ -81,16 +90,16 @@ export class NameDialog {
     }
     button.disabled = true;
     const { visit } = this;
-    // A name used here before is ready at once. Saving a score checks it again.
-    const answer = name === this.last() ? 'ok' : await this.online.claim(name);
+    const answer = await this.online.signIn(name, code);
     if (visit !== this.visit) return;
     button.disabled = false;
-    if (answer === 'taken') {
-      problem.textContent = `Someone else is called ${name}. Try another name.`;
-      this.dialog.querySelector('input')!.select();
+    const wrong = PROBLEMS[answer];
+    if (wrong) {
+      problem.textContent = wrong(name);
+      this.dialog.querySelector<HTMLInputElement>(answer === 'wrong' ? '#code' : '#who')!.select();
       return;
     }
-    // Without internet the name still works here, and is taken when the first score goes out.
+    // Without internet nobody can check the birthday. The name still works here, and is checked when the first score goes out.
     this.name = name;
     try {
       this.store.setItem(NAME_KEY, name);

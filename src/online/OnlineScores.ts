@@ -9,17 +9,21 @@ const SECRET_KEY = 'ball-game.device.v1';
 const WAITING_KEY = 'ball-game.waiting.v1';
 const MAX_WAITING = 200;
 const PATIENCE_MS = 6000;
+const SIGN_INS = ['new', 'ok', 'wrong', 'locked', 'taken'] as const;
 
 export type ScoreLists = Record<Difficulty, Score[]>;
 type Run = Score & { level: number; difficulty: Difficulty };
 /** A place counting from 1, or why there is none. */
 export type Saved = number | 'taken' | 'refused' | 'offline';
 
+/** 'new' means the name was free and now belongs to this player. */
+export type SignIn = 'new' | 'ok' | 'wrong' | 'locked' | 'taken' | 'offline';
+
 /** The server answered, but not with yes. */
 class Refused extends Error {}
 
 /**
- * The leaderboard shared by everyone. Names belong to the device that took them first.
+ * The leaderboard shared by everyone. A name belongs to whoever knows its code, on any device.
  * Runs finished without internet wait on this device and are sent later.
  */
 export class OnlineScores {
@@ -32,10 +36,11 @@ export class OnlineScores {
     this.waiting = this.loadWaiting();
   }
 
-  /** Takes a name for this device. */
-  async claim(name: string): Promise<'ok' | 'taken' | 'offline'> {
+  /** Signs in with the name's four-digit code, or takes the name when it is free. */
+  async signIn(name: string, code: string): Promise<SignIn> {
     try {
-      return (await this.call('claim_name', { p_name: name, p_secret: this.deviceSecret() })) === true ? 'ok' : 'taken';
+      const answer = await this.call('sign_in', { p_name: name, p_code: code, p_secret: this.deviceSecret() });
+      return SIGN_INS.find((known) => known === answer) ?? 'offline';
     } catch {
       return 'offline';
     }
@@ -107,7 +112,7 @@ export class OnlineScores {
     throw response.status === 400 ? new Refused() : new Error(`status ${response.status}`);
   }
 
-  /** Proves that later runs under a name come from the device that took it. */
+  /** Proves that later runs under a name come from a device that signed in to it. */
   private deviceSecret(): string {
     if (this.secret) return this.secret;
     try {
