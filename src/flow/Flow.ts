@@ -218,7 +218,7 @@ export class Flow {
     panel.querySelector('[data-do=map]')!.addEventListener('click', () => this.toMenu(true));
     panel.querySelector('[data-do=card]')?.addEventListener('click', () => openCard({
       name: score.name, ball: choice.ball, place: choice.place, level: choice.level, difficulty: choice.difficulty, score: points, coins, jumps,
-      seconds: score.seconds, perfect: combo.perfect, combo: combo.best, race: 0, distance: arcDistance(arc), arc,
+      seconds: score.seconds, perfect: combo.perfect, combo: combo.best, race: 0, distance: arcDistance(arc), arc, accuracy,
     }));
     panel.querySelector('[data-do=again]')!.addEventListener('click', () => this.start(choice));
     panel.querySelector('[data-do=next]')?.addEventListener('click', () => this.start({ ...choice, level: choice.level + 1 }));

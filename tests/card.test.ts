@@ -4,14 +4,14 @@ import { cardLink, cardTitle, MAX_LINK, readCard, type Card } from '../src/card/
 
 const SITE = 'https://beat-the-arc.onrender.com';
 const card: Card = {
-  name: 'Sky Walker', ball: 'gold', place: 'lava', level: 3, difficulty: 'hard', score: 1325, coins: 14, jumps: 3, seconds: 23.4, perfect: 5, combo: 3, race: 0,
+  name: 'Sky Walker', ball: 'gold', place: 'lava', level: 3, difficulty: 'hard', score: 1325, coins: 14, jumps: 3, seconds: 23.4, perfect: 5, combo: 3, race: 0, accuracy: 82,
   distance: 17, arc: Array.from({ length: 90 }, (_, i) => ({ x: 4 + i * 0.2, y: 8 - ((i - 45) / 20) ** 2 })),
 };
 const codeOf = (link: string) => link.split('#')[1];
 
 test('a card survives the trip through its link', () => {
   const link = cardLink(card, SITE);
-  expect(link.startsWith(`${SITE}/?card#`)).toBe(true);
+  expect(link.startsWith(`${SITE}/?c#`)).toBe(true);
   const { arc, ...rest } = readCard(codeOf(link))!;
   const { arc: _, ...expected } = card;
   expect(rest).toEqual(expected);
@@ -20,6 +20,18 @@ test('a card survives the trip through its link', () => {
   expect(arc[0].x).toBe(0);
   expect(arc.at(-1)!.x).toBe(63);
   expect(Math.max(...arc.map((p) => p.y))).toBe(arc[Math.floor(arc.length / 2)].y);
+});
+
+test('accuracy survives the trip through a link', () => {
+  for (const accuracy of [null, 0, 100]) {
+    expect(readCard(codeOf(cardLink({ ...card, accuracy }, SITE)))!.accuracy).toBe(accuracy);
+  }
+});
+
+test('a version 1 card opens without accuracy', () => {
+  const oldCard = readCard('BMFDCUtOADDqFDARFAAQYggvY_AU2t5IFdhbGtlcg');
+  expect(oldCard).toMatchObject({ name: 'Sky Walker', ball: 'gold', place: 'lava', score: 1325, accuracy: null });
+  expect(oldCard!.arc).toHaveLength(5);
 });
 
 test('every name fits in a code, also in other scripts', () => {
@@ -40,7 +52,8 @@ test('a run without a jump path still makes a card', () => {
 
 test('broken or made up links are refused, and names are cleaned', () => {
   const good = codeOf(cardLink(card, SITE));
-  for (const bad of ['', 'hello', good.slice(0, 20), `C${good.slice(1)}`, `B_${good.slice(2)}`, `${good}<b>`]) expect(readCard(bad)).toBeNull();
+  for (const bad of ['', 'hello', good.slice(0, 20), `D${good.slice(1)}`, `B_${good.slice(2)}`, `${good}<b>`]) expect(readCard(bad)).toBeNull();
+  expect(readCard(`${good.slice(0, 17)}Bm${good.slice(19)}`)).toBeNull();
   const evil = codeOf(cardLink({ ...card, name: '<img x>' }, SITE));
   expect(readCard(evil)!.name).toBe('img x');
 });

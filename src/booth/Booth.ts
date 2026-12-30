@@ -13,6 +13,7 @@ import type { Leaderboard, Score } from '../sim/leaderboard';
 import type { LevelRun } from '../sim/levelRun';
 import type { PartyResult } from '../sim/party';
 import { SURFACES } from '../sim/surface';
+import { arcAccuracy, type Timing } from '../sim/timing';
 import { NO_UPGRADES } from '../sim/upgrades';
 import { sound } from '../sound/Sound';
 import { ballById, type BallId } from '../theme/balls';
@@ -87,7 +88,7 @@ export class Booth {
     // Not click: the game stops touches from becoming clicks.
     addEventListener('pointerup', () => this.press());
     addEventListener('keydown', (event) => this.key(event));
-    game.events.on('level-done', (run: LevelRun, _timings: unknown, extras: RunExtras) => this.levelDone(run, extras));
+    game.events.on('level-done', (run: LevelRun, timings: Timing[], extras: RunExtras) => this.levelDone(run, timings, extras));
     game.events.on('menu', () => this.idle());
     setInterval(() => this.tick(), 250);
     this.connect();
@@ -209,7 +210,7 @@ export class Booth {
     this.start(place, level, { ghost: this.ghosts.best(this.id, 'easy'), teach: true });
   }
 
-  private levelDone(run: LevelRun, { combo, arc }: RunExtras): void {
+  private levelDone(run: LevelRun, timings: Timing[], { combo, arc }: RunExtras): void {
     if (this.state === 'idle') {
       this.demoTimer = window.setTimeout(() => this.showDemo(), DEMO_PAUSE_MS);
       return;
@@ -218,28 +219,30 @@ export class Booth {
     this.lineFirst = true;
     const won = run.status === 'won';
     const score: Score = { name: EMPTY_TAG, score: won ? run.score : 0, jumps: run.world.jumps, seconds: run.level.seconds - run.secondsLeft };
+    const accuracy = arcAccuracy(timings);
+    const accuracyLine = accuracy === null ? '' : `<p>Arc accuracy: ${accuracy}%</p>`;
     this.board.reload();
     const rank = won ? this.board.rank(this.id, 'easy', score) : null;
     if (rank === null) {
-      this.showResult(won ? `You reached the star` : 'Time is up', won ? score : null);
+      this.showResult(won ? `You reached the star` : 'Time is up', won ? score : null, accuracyLine);
       return;
     }
     this.to('tag');
     this.panel.innerHTML = `<h1>${starPic()}${rank === 1 ? 'Best score yet' : `You are number ${rank}`}</h1>
-      <p class="booth-points">${score.score}</p><p>${run.coins} coins, ${score.jumps} jumps. Put in three letters for the board.</p>`;
+      <p class="booth-points">${score.score}</p><p>${run.coins} coins, ${score.jumps} jumps. Put in three letters for the board.</p>${accuracyLine}`;
     this.tag = new TagPicker((name) => {
       const named = { ...score, name };
       this.board.add(this.id, 'easy', named);
       this.ghosts.offer(this.id, 'easy', { ...named, track: run.track });
-      this.showResult(rank === 1 ? `${name} leads` : `${name} is number ${rank}`, named, {
+      this.showResult(rank === 1 ? `${name} leads` : `${name} is number ${rank}`, named, '', {
         ...named, ...this.solo, ball: 'red', difficulty: 'easy', coins: run.coins, perfect: combo.perfect, combo: combo.best, race: 0,
-        distance: arcDistance(arc), arc,
+        distance: arcDistance(arc), arc, accuracy,
       });
     });
     this.panel.append(this.tag.root);
   }
 
-  private showResult(title: string, score: Score | null, card?: Card): void {
+  private showResult(title: string, score: Score | null, accuracyLine: string, card?: Card): void {
     this.to('result', !!card);
     if (card) {
       this.panel.innerHTML = `<h1>${starPic()}${title}</h1>${cardHtml(card, this.room?.address ?? location.origin)}${this.scores(score!)}<p class="booth-call" aria-live="polite"></p>`;
@@ -249,6 +252,7 @@ export class Booth {
     const best = this.ghosts.best(this.id, 'easy');
     this.panel.innerHTML = `<h1>${score ? starPic() : ''}${title}</h1>
       ${score ? `<p class="booth-points">${score.score}</p>` : '<p>The star was still waiting. Fewer, longer jumps get there faster.</p>'}
+      ${accuracyLine}
       ${this.scores(score ?? undefined) || `<p>${best.name === PRO ? 'The pro' : safe(best.name)} has ${best.score}.</p>`}
       <p class="booth-call" aria-live="polite"></p>`;
   }

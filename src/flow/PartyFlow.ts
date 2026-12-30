@@ -184,7 +184,7 @@ export class PartyFlow {
     return {
       name: this.playersNow.find((m) => m.id === this.you)?.name ?? '', ball: this.playersNow.find((m) => m.id === this.you)?.ball ?? 'red',
       place: this.place, level: this.level, difficulty: 'easy', score: mine.score, coins: mine.coins, jumps: mine.jumps, seconds: mine.seconds,
-      perfect: 0, combo: 0, race: rows.length > 1 ? race + 1 : 0, distance: arcDistance(arc), arc,
+      perfect: 0, combo: 0, race: rows.length > 1 ? race + 1 : 0, distance: arcDistance(arc), arc, accuracy: null,
     };
   }
 

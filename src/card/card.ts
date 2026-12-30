@@ -23,6 +23,8 @@ export type Card = {
   /** The farthest jump, in meters, and its path. */
   distance: number;
   arc: Vec[];
+  /** From 0 to 100, or null when no jump was rated, as in a race. */
+  accuracy: number | null;
 };
 
 export const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
@@ -30,19 +32,23 @@ export const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
 export const MAX_LINK = 106;
 const MOST_POINTS = 14;
 const FEWEST_POINTS = 4;
-const VERSION = 1;
+const VERSION = 2;
 const DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
 /** How many digits each number takes, in order. A digit holds 0 to 63. */
-const WIDTHS = [1, 1, 1, 1, 1, 2, 1, 2, 2, 1, 1, 1, 1, 1];
-const HEAD = WIDTHS.reduce((a, b) => a + b);
+const WIDTHS = [1, 1, 1, 1, 1, 2, 1, 2, 2, 1, 1, 1, 1, 1, 2];
+/** The first cards had no accuracy, which is the last number. People may have saved links to them. */
+const OLD_VERSION = 1;
+const OLD_WIDTHS = WIDTHS.slice(0, -1);
+const total = (widths: number[]) => widths.reduce((a, b) => a + b);
+const HEAD = total(WIDTHS);
 
 /**
  * The whole card is in the part of the address after the #, which browsers do not send to any server.
  * A long name leaves room for fewer points of the arc.
  */
 export function cardLink(card: Card, origin: string): string {
-  const start = `${origin}/?card#`;
+  const start = `${origin}/?c#`;
   let name = card.name;
   const room = () => Math.floor((MAX_LINK - start.length - HEAD - pack(name).length) / 2);
   while (name && room() < FEWEST_POINTS) name = [...name].slice(0, -1).join('');
@@ -54,25 +60,29 @@ function encode(card: Card, points: number): string {
   const numbers = [
     VERSION, BALLS.findIndex((b) => b.id === card.ball), PLACES.findIndex((p) => p.id === card.place), card.level, DIFFICULTIES.indexOf(card.difficulty),
     card.score, card.coins, card.jumps, card.seconds * 10, card.perfect, card.combo, card.race, card.distance, arc.length,
+    // Zero stands for no accuracy.
+    card.accuracy === null ? 0 : card.accuracy + 1,
   ];
   return numbers.map((n, i) => digits(n, WIDTHS[i])).join('') + arc.map((p) => digits(p.x, 1) + digits(p.y, 1)).join('') + pack(card.name);
 }
 
 /** Null when the text is not a card. Anyone can write such a link, so nothing in it is trusted. */
 export function readCard(code: string): Card | null {
-  if (!/^[\w-]+$/.test(code) || code.length < HEAD) return null;
+  const widths = DIGITS.indexOf(code[0]) === OLD_VERSION ? OLD_WIDTHS : WIDTHS;
+  if (!/^[\w-]+$/.test(code) || code.length < total(widths)) return null;
   let at = 0;
   const take = (width: number) => {
     let n = 0;
     for (const digit of code.slice(at, (at += width))) n = n * 64 + DIGITS.indexOf(digit);
     return n;
   };
-  const [version, ball, place, level, difficulty, score, coins, jumps, tenths, perfect, combo, race, distance, points] = WIDTHS.map(take);
-  if (version !== VERSION || !BALLS[ball] || !PLACES[place] || !DIFFICULTIES[difficulty] || code.length < HEAD + points * 2) return null;
+  const [version, ball, place, level, difficulty, score, coins, jumps, tenths, perfect, combo, race, distance, points, rated = 0] = widths.map(take);
+  if ((version !== VERSION && version !== OLD_VERSION) || !BALLS[ball] || !PLACES[place] || !DIFFICULTIES[difficulty]) return null;
+  if (rated > 101 || code.length < at + points * 2) return null;
   const arc = Array.from({ length: points }, () => ({ x: take(1), y: take(1) }));
   return {
     name: unpack(code.slice(at)), ball: BALLS[ball].id, place: PLACES[place].id, level, difficulty: DIFFICULTIES[difficulty],
-    score, coins, jumps, seconds: tenths / 10, perfect, combo, race, distance, arc,
+    score, coins, jumps, seconds: tenths / 10, perfect, combo, race, distance, arc, accuracy: rated ? rated - 1 : null,
   };
 }
 
