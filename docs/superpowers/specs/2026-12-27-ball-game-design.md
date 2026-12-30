@@ -184,6 +184,7 @@ Levels are fixed and hand-made, so every player gets the same challenge. There a
 - Perfect means the flight collects a coin, a power or the star before its first landing. Otherwise the time is measured to the nearest release that would have.
 - A jump with nothing within 0.3 seconds is not rated.
 - The result screen sums up the run: how many jumps were perfect, how far off the misses were, and whether they lean early or late.
+- The result screen also shows the run's arc accuracy as a percentage.
 - Timing does not change the score.
 
 #### Combos

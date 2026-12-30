@@ -3,7 +3,7 @@ import { AimInput } from '../src/sim/aimInput';
 import { BALL_RADIUS, STEP, SWING_MS } from '../src/sim/constants';
 import { LevelRun, type GoalLevel } from '../src/sim/levelRun';
 import { SURFACES } from '../src/sim/surface';
-import { MAX_OFF_MS, rateRelease, timingSummary, timingText } from '../src/sim/timing';
+import { arcAccuracy, MAX_OFF_MS, rateRelease, timingSummary, timingText } from '../src/sim/timing';
 
 const level: GoalLevel = {
   ground: [{ x: -50, y: 0 }, { x: 50, y: 0 }], spawn: { x: 0, y: BALL_RADIUS }, killY: -10,
@@ -75,4 +75,12 @@ test('timing in words', () => {
   expect(timingSummary([0, 0])).toBe('2 of 2 jumps were perfect');
   expect(timingSummary([0, -100, -60])).toBe('1 of 3 jumps were perfect. Misses were off by 0.08 s, mostly early');
   expect(timingSummary([100, -100])).toBe('0 of 2 jumps were perfect. Misses were off by 0.10 s');
+});
+
+test('arc accuracy as a percentage', () => {
+  expect(arcAccuracy([])).toBeNull();
+  expect(arcAccuracy([0, 0])).toBe(100);
+  expect(arcAccuracy([0, -100, -60])).toBe(82);
+  expect(arcAccuracy([150])).toBe(50);
+  expect(arcAccuracy([-300])).toBe(0);
 });

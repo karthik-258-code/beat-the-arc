@@ -12,7 +12,7 @@ import { COIN_VALUE, JUMP_COST, type LevelRun } from '../sim/levelRun';
 import { Player } from '../sim/player';
 import type { Wallets } from '../sim/wallets';
 import type { Progress } from '../sim/progress';
-import { timingSummary, type Timing } from '../sim/timing';
+import { arcAccuracy, timingSummary, type Timing } from '../sim/timing';
 import { NO_UPGRADES } from '../sim/upgrades';
 import { sound } from '../sound/Sound';
 import { starPic } from '../theme/pictures';
@@ -188,6 +188,8 @@ export class Flow {
     const rank = won ? board.rank(id, choice.difficulty, score) : null;
     const rival = ghosts.best(id, choice.difficulty);
     const newBest = won && ghosts.offer(id, choice.difficulty, { ...score, track: run.track });
+    const accuracy = arcAccuracy(timings);
+    const accuracyLine = accuracy === null ? '' : `<p class="timing">Arc accuracy: ${accuracy}%</p>`;
     const timing = timingSummary(timings) + (combo.best > 1 ? `. Best combo: ${combo.best}` : '');
     const timingLine = timing && `<p class="timing">${timing}</p>`;
     const hasNext = choice.level + 1 < PER_STAGE && this.progress.isOpen(id + 1);
@@ -202,12 +204,14 @@ export class Flow {
         ${spent ? `<div><dt>Upgrades you bought</dt><dd>-${spent * COIN_VALUE}</dd></div>` : ''}
         <div class="total"><dt>Score</dt><dd>${points}</dd></div>
       </dl>
+      ${accuracyLine}
       ${timingLine}
       ${rank ? `<p class="places">You are <b>${ordinal(rank)}</b> on this device. <span aria-live="polite">Checking your place online.</span></p>` : ''}
       ${this.actions(hasNext, true)}
       <div class="rank"></div>` : `
       <h2>Time is up</h2>
       <p>You did not reach the star, so the coins from this level are lost.</p>
+      ${accuracyLine}
       ${timingLine}
       ${this.actions(false)}`);
 

@@ -7,6 +7,7 @@ A running record. It lists only what was really done.
 - **The owner** had the idea of the game and made the decisions: the ball and the fixed jump, holding to aim, the five powers, the stages, the difficulty levels, the story map, playing together, and what looked or felt wrong and had to change.
 - **Claude Code** wrote most of the code, the tests and the documents, and tried out each part in a browser.
 - **WebStorm** is the project's IDE. Claude Code connects to it through WebStorm's built-in MCP server and uses its inspections as a second check on code that an AI wrote.
+- **Junie**, the JetBrains coding agent, builds small features from written tasks. Claude Code writes the task and reviews the result.
 - **Pictures and sound:** one background came from an image model. The rest is made by scripts in this project. The design document lists every source.
 
 ## How a change is made
@@ -27,6 +28,16 @@ Open the folder, run `npm install`, and choose a button from the run menu at the
 | All tests | Runs every test |
 | Build | Checks the types and builds the game and its server |
 | Run the built game with rooms | Serves the last build, with multiplayer |
+
+## What Junie built
+
+### December 30, 2026: arc accuracy
+
+- **Why:** the game trains judging the arc of a jump, so the result screen should put a number on it.
+- **How:** Claude Code wrote the task, with the rule, five expected results and what not to touch. It sent the task to Junie's command line with the free Junie Lite model.
+- **Junie changed four files:** the calculation in `src/sim/timing.ts`, the line on the result screen in `src/flow/Flow.ts`, a test with the five results in `tests/timing.test.ts`, and a sentence in the design document. It ran the type check and that test file itself.
+- **Review by Claude Code:** the code was kept as Junie wrote it. All 430 tests and the build passed. The result screen was checked in a browser with made-up runs, after a win and after time ran out, at computer and phone sizes.
+- **Worth knowing:** at the end Junie tried to stop a process left over from its own test run. It had already ended, so nothing happened.
 
 ## What WebStorm found
 
