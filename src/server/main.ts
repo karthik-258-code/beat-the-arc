@@ -3,7 +3,7 @@ import { stat } from 'node:fs/promises';
 import { createServer, type ServerResponse } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { addParty } from './party';
+import { addParty, wantsParty } from './party';
 
 // Serves the built game and its multiplayer rooms: npm run build, then npm start.
 const ROOT = fileURLToPath(new URL('../dist', import.meta.url));
@@ -29,5 +29,9 @@ const server = createServer(async (request, response) => {
   }
 });
 addParty(server);
+// Nothing else here is more than a page, so such a connection would only stay open for nothing.
+server.on('upgrade', (request, socket) => {
+  if (!wantsParty(request)) socket.destroy();
+});
 const port = Number(process.env.PORT) || 8080;
 server.listen(port, () => console.log(`The game is on http://localhost:${port}`));

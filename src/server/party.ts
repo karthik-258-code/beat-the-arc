@@ -18,13 +18,16 @@ const MAX_CATCH_UP_STEPS = 12;
 /** A device this far behind misses snapshots until it catches up. */
 const MAX_WAITING_BYTES = 200_000;
 
+/** Whether a request wants to join the rooms. The address comes from the network, so it is not parsed: that can fail. */
+export const wantsParty = (request: IncomingMessage) => request.url?.split('?')[0] === PARTY_PATH;
+
 /** Adds multiplayer rooms to a web server. Returns a function that stops them. */
 export function addParty(server: Pick<Server, 'on' | 'off'>): () => void {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
   const rooms = new Map<string, Room>();
 
   const onUpgrade = (request: IncomingMessage, socket: Duplex, head: Buffer) => {
-    if (new URL(request.url ?? '/', 'http://x').pathname !== PARTY_PATH) return;
+    if (!wantsParty(request)) return;
     sockets.handleUpgrade(request, socket, head, (ws) => connect(ws, request));
   };
   server.on('upgrade', onUpgrade);
@@ -60,6 +63,14 @@ export function addParty(server: Pick<Server, 'on' | 'off'>): () => void {
       }
       const message = parse(String(data));
       if (!message) return;
+      try {
+        receive(message);
+      } catch {
+        // Only a message made to cause trouble gets here. It must not take the other rooms down.
+        ws.terminate();
+      }
+    });
+    const receive = (message: ClientMessage) => {
       if (message.t === 'leave') {
         ws.terminate();
         return;
@@ -89,7 +100,7 @@ export function addParty(server: Pick<Server, 'on' | 'off'>): () => void {
         } else if (found) enter(found, message);
         else send({ t: 'error', text: message.line ? 'That race has closed. Scan the code on the big screen again.' : 'No room has that code.' });
       }
-    });
+    };
     ws.on('pong', () => (alive = true));
     ws.on('error', () => ws.terminate());
     const ping = setInterval(() => {
