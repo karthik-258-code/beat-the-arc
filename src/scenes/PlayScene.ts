@@ -39,6 +39,10 @@ import { placeById, type PlaceId, type PlaceStyle } from '../theme/places';
 /** At least this much of the world is shown each way, in meters. */
 const VIEW_HEIGHT = 14;
 const VIEW_WIDTH = 15;
+/** How much of the earth past each end of the land can come into view, in meters. */
+const PAST_END = 1.5;
+/** Far more than any jump or fall, so the view is only held at the sides. */
+const TALL = 400;
 const STATS = [['level', 'Level'], ['coins', 'Coins'], ['jumps', 'Jumps'], ['time', 'Time'], ['score', 'Score']]
   .map(([id, name]) => `<span class="stat-${id}">${name} <b data-stat="${id}"></b></span>`).join('');
 const color = (hex: string) => parseInt(hex.slice(1), 16);
@@ -640,6 +644,9 @@ export class PlayScene extends Phaser.Scene {
     const camera = this.cameras.main;
     if (this.watching) return;
     camera.setZoom(Math.min(this.scale.height / VIEW_HEIGHT, this.scale.width / VIEW_WIDTH) / PPM);
+    const { ground } = this.level;
+    const left = ground[0].x - PAST_END;
+    camera.setBounds(left * PPM, -TALL * PPM, (ground[ground.length - 1].x + PAST_END - left) * PPM, 2 * TALL * PPM);
     camera.startFollow(this.ball.body, false, 0.12, 0.12, 0, 1.5 * PPM);
   }
 
