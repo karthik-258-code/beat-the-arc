@@ -1,4 +1,4 @@
-# Beat the Arc
+# You Don't Know Ball
 
 ![The title screen: the logo over a land with a volcano, a canyon and the moon](docs/pictures/title.jpg)
 
@@ -6,7 +6,7 @@ Hold to swing the aim, let go to jump. Every jump has the same power, so the ang
 
 **Play it: https://beat-the-arc.onrender.com**
 
-The game sleeps when nobody plays, so the first visit can take about a minute to load. If you see an error page, wait a moment and reload.
+The address still has the game's first name. The game sleeps when nobody plays, so the first visit can take about a minute to load. If you see an error page, wait a moment and reload.
 
 It was made for the event mini game category of [Cloud9 x JetBrains: Sky's the Limit](https://cloud9.devpost.com/). One round takes at most a minute and needs one button.
 
@@ -49,7 +49,7 @@ Every key can be changed in Settings. The tutorial on the start page teaches all
 
 A run that makes the top ten gets a player card. The code beside it takes the card home on a phone.
 
-![A player card with its code](docs/pictures/card.jpg)
+![A player card](docs/pictures/card.jpg)
 
 The screen gets itself ready for the next person. Solo runs and the leaderboard work without internet once the page is open. Races from phones need the game server, which can also run on the booth's own network.
 

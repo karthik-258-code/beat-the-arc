@@ -45,7 +45,7 @@ export async function drawCard(card: Card): Promise<HTMLCanvasElement> {
   c.fillStyle = dark;
   c.fillRect(0, 540, WIDTH, HEIGHT - 540);
 
-  c.drawImage(mark, 30, 26, 236, 236 * (mark.height / mark.width));
+  c.drawImage(mark, 34, 34, 330, 330 * (mark.height / mark.width));
   c.shadowColor = '#000b';
   c.shadowBlur = 10;
   c.fillStyle = '#fff';

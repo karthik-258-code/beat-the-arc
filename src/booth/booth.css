@@ -8,7 +8,7 @@
 .booth-panel { left: 1.6vw; }
 .booth-line { right: 1.6vw; align-items: stretch; }
 .booth-line[hidden], .booth-panel:empty { display: none; }
-.booth-logo { display: block; width: min(100%, 38vh); height: auto; margin-inline: auto; }
+.booth-logo { display: block; width: min(100%, 62vh); height: auto; margin-inline: auto; }
 .booth-call {
   padding: .35em .5em; border: 4px solid var(--line); border-radius: 6px; background: var(--go); color: var(--ball-ink);
   font-size: 1.7em; font-weight: 700; line-height: 1.1; text-align: center; box-shadow: inset 0 3px 0 #fff8, inset 0 -6px 0 #0003;
@@ -85,7 +85,7 @@ body:has(> .booth) .hud[data-demo] .hud-lesson { display: none; }
   .booth:is([data-state='tag'], [data-state='result'], [data-state='raceResult']) .booth-panel { top: 30vh; }
   .booth-line { top: auto; max-height: 34vh; display: grid; grid-template-columns: 30vh 1fr; column-gap: 3vw; align-content: center; }
   .booth-line .qr { grid-row: 1 / 5; width: 100%; }
-  .booth-logo { width: min(60%, 22vh); }
+  .booth-logo { width: min(80%, 36vh); }
   .booth[data-state='result'][data-card] .booth-panel { top: 50%; max-height: 96vh; grid-template-columns: 50vw 34vw; column-gap: 3vw; padding: 2vw; }
   .booth[data-card] .card-code .qr { width: 32vw; }
   .booth[data-state='race'] .booth-line { display: flex; left: auto; width: 24vw; }
@@ -97,7 +97,7 @@ body:has(> .booth) .hud[data-demo] .hud-lesson { display: none; }
   padding: 16px 20px max(20px, env(safe-area-inset-bottom)); background: linear-gradient(var(--panel), var(--panel-deep)); color: #fff; font: 600 20px/1.3 var(--type); user-select: none;
 }
 .race-phone[hidden] { display: none; }
-.race-phone .booth-logo { width: min(56vw, 28dvh); }
+.race-phone .booth-logo { width: min(82vw, 44dvh); }
 .race-phone form, .race-wait { display: grid; gap: 12px; width: min(420px, 100%); }
 .race-phone #who { box-sizing: border-box; width: 100%; padding: 8px 14px; border: 4px solid var(--line); border-radius: 6px; background: var(--card); color: var(--card-ink); font: 700 26px/1.2 var(--type); user-select: text; }
 .race-phone fieldset { margin: 0; padding: 0; border: 0; }
@@ -118,7 +118,7 @@ body:has(> .booth) .hud[data-demo] .hud-lesson { display: none; }
 .race-count { font-size: 110px; font-weight: 700; line-height: .95; font-variant-numeric: tabular-nums; }
 @media (max-height: 520px) and (orientation: landscape) {
   .race-phone { flex-direction: row; gap: 28px; }
-  .race-phone .booth-logo { width: min(30vw, 50dvh); margin: 0; }
+  .race-phone .booth-logo { width: min(38vw, 90dvh); margin: 0; }
   .race-phone form { gap: 6px; font-size: 16px; }
   .race-phone #who { padding-block: 4px; }
   .race-balls { grid-template-columns: repeat(13, 1fr); gap: 3px; }

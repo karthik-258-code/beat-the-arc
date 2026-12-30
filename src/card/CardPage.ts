@@ -13,8 +13,8 @@ export function showCardPage(code: string): void {
   root.className = 'card-page';
   applyColors(ballById(card?.ball ?? 'red'), placeById(card?.place ?? 'grass'));
   root.innerHTML = card
-    ? '<div class="card-picture"></div><div class="card-buttons"><button type="button" class="booth-go" disabled>Save picture</button><a href="/">Play Beat the Arc</a></div>'
-    : '<p>This card link is not complete. Scan the code again.</p><div class="card-buttons"><a href="/">Play Beat the Arc</a></div>';
+    ? `<div class="card-picture"></div><div class="card-buttons"><button type="button" class="booth-go" disabled>Save picture</button><a href="/">Play You Don't Know Ball</a></div>`
+    : `<p>This card link is not complete. Scan the code again.</p><div class="card-buttons"><a href="/">Play You Don't Know Ball</a></div>`;
   document.body.append(root);
   if (!card) return;
   const save = root.querySelector('button')!;

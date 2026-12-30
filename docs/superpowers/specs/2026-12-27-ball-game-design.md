@@ -1,4 +1,6 @@
-# Beat the Arc: design
+# You Don't Know Ball: design
+
+The owner chose this name on December 30, 2026. Until then the game was called Beat the Arc, and its web address still is.
 
 Items marked **(proposed)** were filled in by Claude and need the owner's approval. Everything else came from the owner or from the hackathon rules.
 
@@ -154,7 +156,7 @@ Levels are fixed and hand-made, so every player gets the same challenge. There a
 
 ### Usernames and leaderboards
 
-- The game opens on a title screen: the logo over one land at sunset that holds all seven stages, a ball that keeps jumping onto a star, and boxes for the username and birthday, with the last name filled in. `tools/render_cover.py` renders that picture. Play leads to the start page. The button under the coins changes the name. The name goes on both leaderboards and in rooms.
+- The game opens on a title screen: the logo over a canyon, a volcano and the moon at sunset, a ball that keeps jumping onto a star, and boxes for the username and birthday, with the last name filled in. Play leads to the start page. The button under the coins changes the name. The name goes on both leaderboards and in rooms.
 - After 45 seconds without a touch the name is asked again, with the last one filled in, so the next person at a booth can type their own.
 - **This device:** the ten best runs for each level of each stage, on each difficulty, kept in the browser. It works without internet and is what the second screen shows.
 - **Everyone:** the ten best players for each level of each stage, on each difficulty, kept in a Supabase database. Each player appears once, with their best run.
@@ -294,7 +296,9 @@ The owner chose Phaser. Physics runs in Planck, which is separate from Phaser's 
 - All other backgrounds: painted by our own script, `tools/paint_places.py`.
 - Balls: painted by our own code, `src/theme/ballArt.ts`. Object pictures: drawn by our own code, `src/theme/pictures.ts`.
 - Land behind the story map: rendered by our own script, `tools/render_maps.py`, from generated terrain. No image model was used.
-- Logo and browser icon: drawn by our own script, `tools/make_logo.py`. A large copy is in `docs/logo.png`.
+- Logo: made with Google Gemini from the owner's choice of three directions, then cut out by `tools/cut_logo.py`. A large copy is in `docs/logo.png`. Prompt of the last step: "Same words and same bent arc: YOU DON'T on top, KNOW BALL below. Heavier custom letters, tightly fitted, warm off-white with one crisp pale orange shade band along the bottom. Thick navy outline and a deep solid tomato-red block shadow. A bigger glossy red ball with one white stripe bounces off the corner of the last L, with three chipped chunks. A bold dashed white path with navy outline arcs over YOU DON'T and lands on the L. Flat graphic shapes, no glow."
+- Title screen background: made with the Z-Image-Turbo model (Apache 2.0 license), seed 464907, 2048 by 1152, from a prompt for a vintage travel poster with flat bands of sunset sky, a cream moon, one navy volcano with a thin lava stream, snowy mountains, a red canyon and a dark hill in front.
+- Browser icon: drawn by our own script, `tools/make_logo.py`.
 - Lettering: Barlow Condensed (SIL Open Font License).
 - All effects and the seven songs: made by our own script, `tools/make_sounds.py`, which models how real objects ring, bounce and break. No recordings or samples are used.
 - Wind and rolling noise: made while the game runs, from the place and the ball's speed.

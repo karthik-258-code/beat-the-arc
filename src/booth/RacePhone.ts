@@ -59,7 +59,7 @@ export class RacePhone {
   private showEntry(problem = ''): void {
     applyColors(ballById(this.ball), placeById('grass'));
     this.root.hidden = false;
-    this.root.innerHTML = `<img class="booth-logo" src="${logo}" alt="Beat the Arc" width="1100" height="850">
+    this.root.innerHTML = `<img class="booth-logo" src="${logo}" alt="You Don't Know Ball" width="1400" height="669">
       <form><p class="race-problem" role="alert">${safe(problem)}</p>
         <label for="who">Your name on the big screen</label>
         <input id="who" maxlength="${NAME_LENGTH * 2}" autocomplete="off" spellcheck="false" required>

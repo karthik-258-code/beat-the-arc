@@ -170,7 +170,7 @@ export class Booth {
 
   private showIdle(): void {
     this.board.reload();
-    this.panel.innerHTML = `<img class="booth-logo" src="${logo}" alt="Beat the Arc" width="1100" height="850">
+    this.panel.innerHTML = `<img class="booth-logo" src="${logo}" alt="You Don't Know Ball" width="1400" height="669">
       <p class="booth-call" aria-live="polite"></p>
       <p class="booth-about">You have ${LEVELS[this.solo.place][this.solo.level].seconds} seconds to jump to the star. Pick up coins, and use few jumps.</p>
       ${this.scores()}`;

@@ -8,7 +8,7 @@ A running record. It lists only what was really done.
 - **Claude Code** wrote most of the code, the tests and the documents, and tried out each part in a browser.
 - **WebStorm** is the project's IDE. Claude Code connects to it through WebStorm's built-in MCP server and uses its inspections as a second check on code that an AI wrote.
 - **Junie**, the JetBrains coding agent, builds small features from written tasks. Claude Code writes the task and reviews the result.
-- **Pictures and sound:** one background came from an image model. The rest is made by scripts in this project. The design document lists every source.
+- **Pictures and sound:** the logo came from Google Gemini, and two backgrounds, the title screen and Grass hills, from the Z-Image-Turbo model. The owner chose the name and the logo. The rest is made by scripts in this project. The design document lists every source.
 
 ## How a change is made
 

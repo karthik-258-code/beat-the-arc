@@ -10,12 +10,12 @@ import { starPic } from '../theme/pictures';
 const NAME_KEY = 'ball-game.name.v1';
 
 /** The jump on the cover, in steps of its picture, which is 1600 by 900. */
-const ARC = 'M760 640Q855 90 950 325';
+const ARC = 'M890 496Q1010 110 1120 285';
 
-/** The picture behind the title, with a ball that jumps over the land and lands on a star. */
+/** The picture behind the title, with a ball that jumps from the canyon over the volcano and lands on a star. */
 const scene = () => `<div class="cover" aria-hidden="true"><img src="${cover}" alt="" draggable="false">
   <svg viewBox="0 0 1600 900"><path class="cover-arc" d="${ARC}" pathLength="100"/>
-    <g class="cover-star"><svg x="915" y="290" width="70" height="70" viewBox="0 0 100 100">${starPic()}</svg></g>
+    <g class="cover-star"><svg x="1085" y="250" width="70" height="70" viewBox="0 0 100 100">${starPic()}</svg></g>
     <g class="cover-ball" style="offset-path: path('${ARC}')"><image class="cover-skin" href="${ballSkin('red').toDataURL()}" x="-29" y="-29" width="58" height="58"/><image href="${ballLight('red').toDataURL()}" x="-29" y="-29" width="58" height="58"/></g></svg></div>`;
 
 const PROBLEMS: Partial<Record<SignIn, (name: string) => string>> = {
@@ -35,7 +35,7 @@ export class NameDialog {
 
   constructor(private readonly store: StoreLike, private readonly online: OnlineScores, private readonly onName: (name: string) => void) {
     this.dialog.className = 'title-screen';
-    this.dialog.setAttribute('aria-label', 'Beat the Arc. Who is playing?');
+    this.dialog.setAttribute('aria-label', "You Don't Know Ball. Who is playing?");
     document.body.append(this.dialog);
     // The start page and the game listen for keys too. Typing a name must not reach them.
     for (const type of ['keydown', 'keyup'] as const) this.dialog.addEventListener(type, (event) => event.stopPropagation());
@@ -51,11 +51,11 @@ export class NameDialog {
     this.then = then;
     this.visit++;
     this.dialog.classList.remove('leaving');
-    this.dialog.innerHTML = `${scene()}<div class="title"><img class="logo" src="${logo}" alt="Beat the Arc" width="1100" height="850" draggable="false">
+    this.dialog.innerHTML = `${scene()}<div class="title"><img class="logo" src="${logo}" alt="You Don't Know Ball" width="1400" height="669" draggable="false">
       <form class="title-form"><label for="who">Username</label><label for="code">Birthday</label>
         <div class="title-bar"><input id="who" name="name" maxlength="${NAME_LENGTH * 2}" autocomplete="username" spellcheck="false" required aria-describedby="who-about">
           <input id="code" name="code" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="DDMM" title="Four digits: day and month" autocomplete="current-password" required aria-describedby="who-about">
-          <button type="submit" class="go">Play</button></div>
+          <button type="submit" class="go">Prove it</button></div>
         <p class="problem" role="alert"></p>
         <p id="who-about">5 March is 0503. New here? This signs you up. Everyone sees your name, so do not use your full name. Coins stay on this device.</p>
         ${this.name ? '<button type="button" class="quiet">Back</button>' : ''}</form></div>`;

@@ -7,7 +7,7 @@ import { drawCard } from './drawCard';
 export async function savePicture(canvas: HTMLCanvasElement): Promise<void> {
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
   if (!blob) return;
-  const file = new File([blob], 'beat-the-arc-card.png', { type: 'image/png' });
+  const file = new File([blob], 'you-dont-know-ball-card.png', { type: 'image/png' });
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });

@@ -159,9 +159,6 @@ def icon():
 
 
 if __name__ == '__main__':
-    art = logo()
-    art.resize((1100, round(art.height * 1100 / art.width)), Image.LANCZOS).save(OUT / 'logo.webp', quality=90, method=6)
-    (ROOT / 'docs').mkdir(exist_ok=True)
-    art.save(ROOT / 'docs/logo.png', optimize=True)
+    # The logo of the earlier name, Beat the Arc. The game now uses the one from cut_logo.py.
+    logo().save('old-logo.png', optimize=True)
     icon().resize((128, 128), Image.LANCZOS).save(OUT / 'icon.png', optimize=True)
-    print('logo', art.size)
