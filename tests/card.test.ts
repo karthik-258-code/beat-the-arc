@@ -4,7 +4,7 @@ import { cardLink, cardTitle, MAX_LINK, readCard, type Card } from '../src/card/
 
 const SITE = 'https://beat-the-arc.onrender.com';
 const card: Card = {
-  name: 'Sky Walker', ball: 'gold', place: 'lava', level: 3, difficulty: 'hard', score: 1325, coins: 14, jumps: 3, seconds: 23.4, perfect: 5, combo: 3, race: 0, accuracy: 82,
+  name: 'Sky Walker', ball: 'gold', place: 'lava', level: 3, difficulty: 'hard', score: 1325, coins: 14, jumps: 3, seconds: 23.4, perfect: 5, combo: 3, race: 0, knowledge: 82,
   distance: 17, arc: Array.from({ length: 90 }, (_, i) => ({ x: 4 + i * 0.2, y: 8 - ((i - 45) / 20) ** 2 })),
 };
 const codeOf = (link: string) => link.split('#')[1];
@@ -22,15 +22,15 @@ test('a card survives the trip through its link', () => {
   expect(Math.max(...arc.map((p) => p.y))).toBe(arc[Math.floor(arc.length / 2)].y);
 });
 
-test('accuracy survives the trip through a link', () => {
-  for (const accuracy of [null, 0, 100]) {
-    expect(readCard(codeOf(cardLink({ ...card, accuracy }, SITE)))!.accuracy).toBe(accuracy);
+test('knowledge survives the trip through a link', () => {
+  for (const knowledge of [null, 0, 100]) {
+    expect(readCard(codeOf(cardLink({ ...card, knowledge }, SITE)))!.knowledge).toBe(knowledge);
   }
 });
 
-test('a version 1 card opens without accuracy', () => {
+test('a version 1 card opens without knowledge', () => {
   const oldCard = readCard('BMFDCUtOADDqFDARFAAQYggvY_AU2t5IFdhbGtlcg');
-  expect(oldCard).toMatchObject({ name: 'Sky Walker', ball: 'gold', place: 'lava', score: 1325, accuracy: null });
+  expect(oldCard).toMatchObject({ name: 'Sky Walker', ball: 'gold', place: 'lava', score: 1325, knowledge: null });
   expect(oldCard!.arc).toHaveLength(5);
 });
 
@@ -60,7 +60,7 @@ test('broken or made up links are refused, and names are cleaned', () => {
 
 test('titles fit what the player did', () => {
   expect(cardTitle({ ...card, race: 1 })).toBe('Race winner');
-  expect(cardTitle({ ...card, combo: 5 })).toBe('Arc master');
+  expect(cardTitle({ ...card, combo: 5 })).toBe('Certified ball knower');
   expect(cardTitle(card)).toBe('Sharp shooter');
   expect(cardTitle({ ...card, combo: 0 })).toBe('Long jumper');
   expect(cardTitle({ ...card, combo: 0, jumps: 9 })).toBe('Coin hunter');

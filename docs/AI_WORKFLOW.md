@@ -31,7 +31,7 @@ Open the folder, run `npm install`, and choose a button from the run menu at the
 
 ## What Junie built
 
-### December 30, 2026: arc accuracy
+### December 30, 2026: arc accuracy, now called ball knowledge
 
 - **Why:** the game trains judging the arc of a jump, so the result screen should put a number on it.
 - **How:** Claude Code wrote the task, with the rule, five expected results and what not to touch. It sent the task to Junie's command line with the free Junie Lite model.
@@ -45,6 +45,12 @@ Open the folder, run `npm install`, and choose a button from the run menu at the
 - **The hard part:** a card is stored inside its QR code, which was full. The task said to shorten the address to make room, and to keep old links working. The task included a real old link as a test.
 - **Review by Claude Code:** the result was right. The code that reads a link was made simpler, and a line that was there twice became one.
 - **A mistake in the process:** Claude Code began tidying before Junie had finished, and Junie changed one name back. The review now waits until Junie has ended.
+
+### December 31, 2026: ball knowledge
+
+- **Why:** the game got the name You Don't Know Ball, so the number that shows how well you judge an arc took the same name.
+- **Junie changed nine code and test files:** the new name everywhere, and a verdict beside the number, from "OK, you know ball" to "You don't know ball". It ran all tests.
+- **Review by Claude Code:** the result was right. Two comments were made clearer and two extra variables were removed. Links to older cards still open.
 
 ## What the review found
 

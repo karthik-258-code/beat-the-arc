@@ -12,7 +12,7 @@ import { COIN_VALUE, JUMP_COST, type LevelRun } from '../sim/levelRun';
 import { Player } from '../sim/player';
 import type { Wallets } from '../sim/wallets';
 import type { Progress } from '../sim/progress';
-import { arcAccuracy, timingSummary, type Timing } from '../sim/timing';
+import { ballKnowledge, knowledgeText, timingSummary, type Timing } from '../sim/timing';
 import { NO_UPGRADES } from '../sim/upgrades';
 import { sound } from '../sound/Sound';
 import { starPic } from '../theme/pictures';
@@ -188,8 +188,8 @@ export class Flow {
     const rank = won ? board.rank(id, choice.difficulty, score) : null;
     const rival = ghosts.best(id, choice.difficulty);
     const newBest = won && ghosts.offer(id, choice.difficulty, { ...score, track: run.track });
-    const accuracy = arcAccuracy(timings);
-    const accuracyLine = accuracy === null ? '' : `<p class="timing">Arc accuracy: ${accuracy}%</p>`;
+    const knowledge = ballKnowledge(timings);
+    const knowledgeLine = knowledge === null ? '' : `<p class="timing">${knowledgeText(knowledge)}</p>`;
     const timing = timingSummary(timings) + (combo.best > 1 ? `. Best combo: ${combo.best}` : '');
     const timingLine = timing && `<p class="timing">${timing}</p>`;
     const hasNext = choice.level + 1 < PER_STAGE && this.progress.isOpen(id + 1);
@@ -204,21 +204,21 @@ export class Flow {
         ${spent ? `<div><dt>Upgrades you bought</dt><dd>-${spent * COIN_VALUE}</dd></div>` : ''}
         <div class="total"><dt>Score</dt><dd>${points}</dd></div>
       </dl>
-      ${accuracyLine}
+      ${knowledgeLine}
       ${timingLine}
       ${rank ? `<p class="places">You are <b>${ordinal(rank)}</b> on this device. <span aria-live="polite">Checking your place online.</span></p>` : ''}
       ${this.actions(hasNext, true)}
       <div class="rank"></div>` : `
       <h2>Time is up</h2>
       <p>You did not reach the star, so the coins from this level are lost.</p>
-      ${accuracyLine}
+      ${knowledgeLine}
       ${timingLine}
       ${this.actions(false)}`);
 
     panel.querySelector('[data-do=map]')!.addEventListener('click', () => this.toMenu(true));
     panel.querySelector('[data-do=card]')?.addEventListener('click', () => openCard({
       name: score.name, ball: choice.ball, place: choice.place, level: choice.level, difficulty: choice.difficulty, score: points, coins, jumps,
-      seconds: score.seconds, perfect: combo.perfect, combo: combo.best, race: 0, distance: arcDistance(arc), arc, accuracy,
+      seconds: score.seconds, perfect: combo.perfect, combo: combo.best, race: 0, distance: arcDistance(arc), arc, knowledge,
     }));
     panel.querySelector('[data-do=again]')!.addEventListener('click', () => this.start(choice));
     panel.querySelector('[data-do=next]')?.addEventListener('click', () => this.start({ ...choice, level: choice.level + 1 }));

@@ -24,7 +24,7 @@ export type Card = {
   distance: number;
   arc: Vec[];
   /** From 0 to 100, or null when no jump was rated, as in a race. */
-  accuracy: number | null;
+  knowledge: number | null;
 };
 
 export const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
@@ -37,7 +37,7 @@ const DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_
 
 /** How many digits each number takes, in order. A digit holds 0 to 63. */
 const WIDTHS = [1, 1, 1, 1, 1, 2, 1, 2, 2, 1, 1, 1, 1, 1, 2];
-/** The first cards had no accuracy, which is the last number. People may have saved links to them. */
+/** The first cards had no knowledge value, which is the last number. People may have saved links to them. */
 const OLD_VERSION = 1;
 const OLD_WIDTHS = WIDTHS.slice(0, -1);
 const total = (widths: number[]) => widths.reduce((a, b) => a + b);
@@ -60,8 +60,8 @@ function encode(card: Card, points: number): string {
   const numbers = [
     VERSION, BALLS.findIndex((b) => b.id === card.ball), PLACES.findIndex((p) => p.id === card.place), card.level, DIFFICULTIES.indexOf(card.difficulty),
     card.score, card.coins, card.jumps, card.seconds * 10, card.perfect, card.combo, card.race, card.distance, arc.length,
-    // Zero stands for no accuracy.
-    card.accuracy === null ? 0 : card.accuracy + 1,
+    // Zero stands for no knowledge value.
+    card.knowledge === null ? 0 : card.knowledge + 1,
   ];
   return numbers.map((n, i) => digits(n, WIDTHS[i])).join('') + arc.map((p) => digits(p.x, 1) + digits(p.y, 1)).join('') + pack(card.name);
 }
@@ -76,19 +76,19 @@ export function readCard(code: string): Card | null {
     for (const digit of code.slice(at, (at += width))) n = n * 64 + DIGITS.indexOf(digit);
     return n;
   };
-  const [version, ball, place, level, difficulty, score, coins, jumps, tenths, perfect, combo, race, distance, points, rated = 0] = widths.map(take);
+  const [version, ball, place, level, difficulty, score, coins, jumps, tenths, perfect, combo, race, distance, points, ratedKnowledge = 0] = widths.map(take);
   if ((version !== VERSION && version !== OLD_VERSION) || !BALLS[ball] || !PLACES[place] || !DIFFICULTIES[difficulty]) return null;
-  if (rated > 101 || code.length < at + points * 2) return null;
+  if (ratedKnowledge > 101 || code.length < at + points * 2) return null;
   const arc = Array.from({ length: points }, () => ({ x: take(1), y: take(1) }));
   return {
     name: unpack(code.slice(at)), ball: BALLS[ball].id, place: PLACES[place].id, level, difficulty: DIFFICULTIES[difficulty],
-    score, coins, jumps, seconds: tenths / 10, perfect, combo, race, distance, arc, accuracy: rated ? rated - 1 : null,
+    score, coins, jumps, seconds: tenths / 10, perfect, combo, race, distance, arc, knowledge: ratedKnowledge ? ratedKnowledge - 1 : null,
   };
 }
 
 export function cardTitle(card: Card): string {
   if (card.race === 1) return 'Race winner';
-  if (card.combo >= 5) return 'Arc master';
+  if (card.combo >= 5) return 'Certified ball knower';
   if (card.combo >= 3) return 'Sharp shooter';
   if (card.jumps <= 3) return 'Long jumper';
   return card.coins >= 8 ? 'Coin hunter' : 'Star catcher';

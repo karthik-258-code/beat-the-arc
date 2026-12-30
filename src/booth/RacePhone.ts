@@ -175,7 +175,7 @@ export class RacePhone {
     const { arc } = (this.game.scene.getScene('play') as PlayScene).extras;
     return {
       name: members.find((m) => m.id === this.you)?.name ?? '', ball: this.ball, ...this.raced, difficulty: 'easy', score: mine.score, coins: mine.coins,
-      jumps: mine.jumps, seconds: mine.seconds, perfect: 0, combo: 0, race: rows.length > 1 ? race + 1 : 0, distance: arcDistance(arc), arc, accuracy: null,
+      jumps: mine.jumps, seconds: mine.seconds, perfect: 0, combo: 0, race: rows.length > 1 ? race + 1 : 0, distance: arcDistance(arc), arc, knowledge: null,
     };
   }
 

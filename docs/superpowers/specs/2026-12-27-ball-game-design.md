@@ -184,7 +184,7 @@ Levels are fixed and hand-made, so every player gets the same challenge. There a
 - Perfect means the flight collects a coin, a power or the star before its first landing. Otherwise the time is measured to the nearest release that would have.
 - A jump with nothing within 0.3 seconds is not rated.
 - The result screen sums up the run: how many jumps were perfect, how far off the misses were, and whether they lean early or late.
-- The result screen also shows the run's arc accuracy as a percentage.
+- The result screen also shows ball knowledge, the average closeness of the rated jumps as a percentage. From 80 it says "OK, you know ball", from 50 "You kind of know ball", and below that "You don't know ball".
 - Timing does not change the score.
 
 #### Combos
@@ -203,7 +203,7 @@ Levels are fixed and hand-made, so every player gets the same challenge. There a
 - After a win, a solo run or a race makes a card: name, ball, stage, score, a title for how it was played, and the path of the farthest jump.
 - The QR code beside it opens the same card on a phone, where it can be saved as a picture. The big screen of a booth shows both after a run that reaches the board, and the next race waits 12 seconds for people to scan.
 - The whole card is inside the link, after the `#`, which browsers do not send to a server. Nothing is stored. Anyone can write such a link, so a card proves nothing about the leaderboard.
-- The card of a solo run shows its arc accuracy. A race has none, because the rating needs the run on the player's own device.
+- The card of a solo run shows its ball knowledge. A race has none, because the rating needs the run on the player's own device.
 
 ### Playing with others
 
@@ -223,7 +223,7 @@ The owner asked for this on December 28, 2026.
 - `/?booth` turns a computer into the big screen of a booth. The game plays itself until someone presses a key or touches the screen. That starts one 60-second run at once, with no menu, name or shop first.
 - Everyone at the booth plays the same level with the whole path shown, so scores can be compared. It is Plains level 2 unless the address names another, such as `/?booth=canyon-3`.
 - A run that makes the top ten asks for three letters, by keyboard or with the arrows on the screen. Then the screen gets ready for the next person. It also does that after 15 seconds without input during a run, and 14 seconds after a result, or 30 when it shows a player card.
-- The result shows the run's arc accuracy, on the card or beside the score.
+- The result shows the run's ball knowledge, on the card or beside the score.
 - Booth scores stay on that computer, so `/?board` on a second monitor shows them. They do not go online, because three letters are not a username.
 - F switches full screen on and off, and M switches the sound.
 

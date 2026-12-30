@@ -44,11 +44,18 @@ export function* rateRelease(run: LevelRun, angleDeg: number, dir: Dir, rising: 
   return null;
 }
 
-/** The average accuracy of all jumps, or nothing when there were no jumps. */
-export function arcAccuracy(all: Timing[]): number | null {
+/** How close the rated jumps came on average, from 0 to 100, or null when there were none. */
+export function ballKnowledge(all: Timing[]): number | null {
   if (!all.length) return null;
   const mean = all.reduce((sum, timing) => sum + Math.max(0, 1 - Math.abs(timing) / MAX_OFF_MS), 0) / all.length;
   return Math.floor(mean * 100);
+}
+
+/** What is said about that number, or nothing without one. */
+export function knowledgeText(percent: number | null): string {
+  if (percent === null) return '';
+  const judgment = percent >= 80 ? 'OK, you know ball.' : percent >= 50 ? 'You kind of know ball.' : "You don't know ball.";
+  return `Ball knowledge: ${percent}%. ${judgment}`;
 }
 
 /** What is said about one jump. */

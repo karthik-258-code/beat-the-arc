@@ -14,9 +14,9 @@ It was made for the event mini game category of [Cloud9 x JetBrains: Sky's the L
 
 ## What it trains
 
-Judging the arc of a throw matters in many shooters. After each jump the game says how early or late you let go, to a hundredth of a second. After each run it shows your arc accuracy. A pale ball, the ghost, replays the run to beat beside you.
+Judging the arc of a throw matters in many shooters. After each jump the game says how early or late you let go, to a hundredth of a second. After each run it shows your ball knowledge, from 0 to 100%, and whether you know ball. A pale ball, the ghost, replays the run to beat beside you.
 
-![The result, with arc accuracy](docs/pictures/result.jpg)
+![The result, with ball knowledge](docs/pictures/result.jpg)
 
 ## Ways to play
 
@@ -93,7 +93,7 @@ The [design document](docs/superpowers/specs/2026-12-27-ball-game-design.md) has
 
 ## JetBrains tools and AI
 
-WebStorm is the project's IDE. Its inspections check the code, and Junie, the JetBrains coding agent, built features such as arc accuracy. Claude Code wrote most of the rest. [How this game was made](docs/AI_WORKFLOW.md) says who did what.
+WebStorm is the project's IDE. Its inspections check the code, and Junie, the JetBrains coding agent, built features such as ball knowledge. Claude Code wrote most of the rest. [How this game was made](docs/AI_WORKFLOW.md) says who did what.
 
 ## License
 

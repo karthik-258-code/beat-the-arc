@@ -74,7 +74,7 @@ export async function drawCard(card: Card): Promise<HTMLCanvasElement> {
   write(String(card.score), WIDTH - 44, 832, 132, 'right', 700, 250);
 
   const facts: [string, string][] = [
-    [String(card.coins), 'coins'], [String(card.jumps), 'jumps'], card.accuracy === null ? [`${Math.round(card.seconds)} s`, 'time'] : [`${card.accuracy}%`, 'arc accuracy'],
+    [String(card.coins), 'coins'], [String(card.jumps), 'jumps'], card.knowledge === null ? [`${Math.round(card.seconds)} s`, 'time'] : [`${card.knowledge}%`, 'ball knowledge'],
     card.combo > 1 ? [String(card.combo), 'best combo'] : card.perfect ? [String(card.perfect), 'perfect'] : [`${card.distance} m`, 'best jump'],
   ];
   c.fillStyle = '#ffffff59';
