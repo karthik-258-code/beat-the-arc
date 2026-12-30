@@ -39,7 +39,27 @@ Open the folder, run `npm install`, and choose a button from the run menu at the
 - **Review by Claude Code:** the code was kept as Junie wrote it. All 430 tests and the build passed. The result screen was checked in a browser with made-up runs, after a win and after time ran out, at computer and phone sizes.
 - **Worth knowing:** at the end Junie tried to stop a process left over from its own test run. It had already ended, so nothing happened.
 
+### December 30, 2026: arc accuracy on cards and at the booth
+
+- **Junie changed eight code and test files and the design document:** the number on the player card, in the card's link, and on the booth screen. It worked through WebStorm's own search, file and build tools.
+- **The hard part:** a card is stored inside its QR code, which was full. The task said to shorten the address to make room, and to keep old links working. The task included a real old link as a test.
+- **Review by Claude Code:** the result was right. The code that reads a link was made simpler, and a line that was there twice became one.
+- **A mistake in the process:** Claude Code began tidying before Junie had finished, and Junie changed one name back. The review now waits until Junie has ended.
+
+## What the review found
+
+### December 30, 2026
+
+Claude Code read the main parts of the code again: rules, physics, rooms, server, booth, menus and drawing.
+
+- **Fixed:** one made-up message, or one made-up address, could stop the game server and every room on it. `tests/server.test.ts` sends both. It failed before the fix and passes now.
+- **Fixed:** at the end of a level, half the screen could be bare earth. The view now stops just past the last wall.
+
 ## What WebStorm found
+
+### December 30, 2026
+
+- Inspected the eight main files changed that day. The only finding is the `http://` link described below, which stays.
 
 ### December 29, 2026
 

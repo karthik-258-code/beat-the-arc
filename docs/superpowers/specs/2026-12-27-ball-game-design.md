@@ -1,6 +1,4 @@
-# Ball game: design
-
-Working title only. The name is still to be chosen.
+# Beat the Arc: design
 
 Items marked **(proposed)** were filled in by Claude and need the owner's approval. Everything else came from the owner or from the hackathon rules.
 
@@ -213,7 +211,7 @@ The owner asked for this on December 28, 2026.
 - One player makes a room and shares its four-letter code or link. Up to six players join, each on their own device. That player picks the level and mode, and starts it.
 - All balls share one level. They bump and bounce off each other, and a coin, a power or a building belongs to whoever gets there first.
 - All together: anyone jumps at any time, for 60 seconds. Take turns: one jump each in order, at most ten jumps each and 12 seconds to choose one. **(proposed)**
-- The score works the same way, and coins count only for players who reach the star. Upgrades are left out so that everyone starts equal. Results are not added to the leaderboard. **(proposed)**
+- The score works the same way, and coins count only for players who reach the star. Upgrades are left out so that everyone starts equal. **(proposed)** Scores of players who reach the star go on the leaderboards, as described above.
 - Emoji button: press it, drag to one of eight emojis and let go. It shows above that player's ball for everyone. A tap opens the choices too.
 - If the player who made the room leaves, the next one takes over. Someone who joins during a level plays from the next one.
 - A small game server runs the physics, so everyone sees the same result. It needs a computer or host that runs Node. Without internet, it works over the booth's own network.
@@ -309,7 +307,8 @@ The owner chose Phaser. Physics runs in Planck, which is separate from Phaser's 
 - An automatic player finishes every level on every stage with the base ball.
 - With several balls, the rooms, turns, bumps and dropped players have tests, and the path preview matches what the server does.
 - Scoring, spending, time-out and reset rules have tests.
-- A long automatic run of repeated sessions shows no slowdown and no leftover state.
+- A long automatic run of repeated sessions shows no slowdown and no leftover state. Done on December 30, 2026: 113 levels in a row in a browser and 315 races in a row in one room, with steady speed and memory.
+- Broken messages and addresses, such as a stranger might send, do not stop the game server.
 - The owner playtests each build, and a few new players try it without help.
 
 ## Build order
@@ -323,7 +322,7 @@ The owner chose Phaser. Physics runs in Planck, which is separate from Phaser's 
 7. Session flow, leaderboards on the device and online, and second screen. Done.
 8. Art, sound and idle play. Done; the owner still has to listen and judge the sound.
 9. Playing with others. Built and tried with test players on one computer; real phones still to be tried.
-10. Long-run test, hosting, video and write-ups.
+10. Long-run test and hosting. Done. The video and the write-up are left.
 
 ## Left to the builder
 
