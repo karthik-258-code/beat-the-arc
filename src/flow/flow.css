@@ -32,28 +32,13 @@
   inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; box-sizing: border-box; border: 0; padding: 0; overflow: hidden auto;
   background: #14194a; color: #fff; font: 600 18px/1.3 var(--type); outline: 0; user-select: none;
 }
-/* Fills the screen and keeps its shape, so the jump stays where it is on the picture. */
-.cover {
-  --wide: max(100vw, 100dvh * 16 / 9); --high: max(100dvh, 100vw * 9 / 16); --across: .5;
-  position: fixed; width: var(--wide); height: var(--high); left: calc((100vw - var(--wide)) * var(--across)); top: calc((100dvh - var(--high)) * .6);
-}
-.cover > * { position: absolute; inset: 0; width: 100%; height: 100%; }
-.cover-arc { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; stroke-dasharray: .1 4.9; filter: drop-shadow(0 1px 2px #2008); }
-.cover-star { transform-origin: 1120px 285px; filter: drop-shadow(0 3px 5px #3008); animation: cover-star 5.5s linear infinite; }
-.cover-ball { offset-rotate: 0deg; offset-distance: 100%; filter: drop-shadow(0 4px 5px #2006); animation: cover-jump 5.5s linear infinite; }
-.cover-skin { animation: cover-roll 5.5s linear infinite; }
-/* The ball waits, jumps, takes the star, and starts again. The steps in time follow a real throw: slow at the top. */
-@keyframes cover-jump {
-  0% { offset-distance: 0%; opacity: 0; } 5%, 18% { offset-distance: 0%; opacity: 1; animation-timing-function: cubic-bezier(.2, .65, .55, 1); }
-  36% { offset-distance: 58%; animation-timing-function: cubic-bezier(.45, 0, .85, .5); } 48%, 88% { offset-distance: 100%; opacity: 1; } 94%, 100% { offset-distance: 100%; opacity: 0; }
-}
-@keyframes cover-star { 0%, 46% { transform: scale(1); } 50% { transform: scale(1.5); opacity: 1; } 55%, 94% { transform: scale(0); opacity: 0; } 95% { transform: scale(0); } 100% { transform: scale(1); } }
-@keyframes cover-roll { 0%, 18% { transform: rotate(0); } 48%, 100% { transform: rotate(400deg); } }
+.cover { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 60%; }
 .title {
   position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: min(26px, 3dvh); box-sizing: border-box; min-height: 100dvh;
   width: min(50vw, 860px); margin-left: clamp(16px, 3.5vw, 72px); padding: 5dvh 0 4dvh;
 }
-.logo { width: min(100%, (100dvh - 260px) * 2.09); height: auto; margin-inline: auto; filter: drop-shadow(0 12px 14px #0005); animation: logo-in .6s cubic-bezier(.2, 1.3, .4, 1); }
+.logo { width: min(100%, (100dvh - 260px) * 2.09); height: auto; margin-inline: auto; overflow: visible; animation: logo-in .6s cubic-bezier(.2, 1.3, .4, 1); }
+.logo-base { filter: drop-shadow(0 18px 18px #0005); }
 .title-form { display: grid; grid-template-columns: 1fr 112px auto; width: min(520px, 100%); margin-inline: auto; }
 .title-form > :not(label) { grid-column: 1 / -1; justify-self: start; }
 .title-form label[for=code] { grid-column: 2 / -1; }
@@ -73,9 +58,9 @@
 .title-screen.leaving .logo { animation: logo-out .42s ease-in forwards; }
 @keyframes title-out { 40% { opacity: 1; } to { opacity: 0; } }
 @keyframes logo-out { to { transform: translateY(-40dvh) scale(1.25) rotate(-6deg); } }
-/* On an upright screen the picture shows the moon and the volcano, with the jump between the logo and the name. */
+/* On an upright screen the picture shows the moon and the volcano, between the logo and the name. */
 @media (max-aspect-ratio: 1/1) {
-  .cover { --across: .66; }
+  .cover { object-position: 60% 60%; }
   .title { width: auto; margin: 0; padding: 14px 16px max(20px, env(safe-area-inset-bottom)); justify-content: space-between; }
   .logo { width: min(94vw, 76dvh); }
   .title-form { width: min(480px, 100%); }
@@ -92,7 +77,46 @@
   .title-bar input, .title-bar .go { padding-block: 4px; font-size: 22px; }
   .title-form p { margin-top: 6px; font-size: 14px; line-height: 1.2; }
 }
-@media (prefers-reduced-motion: reduce) { .logo, .cover-ball, .cover-skin, .cover-star { animation: none; } .cover-ball { offset-distance: 45%; } }
+/*
+ * The ball flies along the dashed line, over the words, and breaks the last L. Without the animation, everything is
+ * where it ends up. One round takes 8 seconds: the flight from 8% to 27%, the hit at 27%, and the end from 93%.
+ */
+.logo-ball { offset-path: var(--flight); offset-rotate: 0deg; offset-distance: 100%; }
+.logo-whole { opacity: 0; }
+.logo-trail { stroke-dasharray: 1000 1000; }
+.logo-burst { opacity: 0; transform-origin: 1232px 215px; }
+@media (prefers-reduced-motion: no-preference) {
+  .logo-moving > *, .logo-trail { animation: 8s linear infinite both; }
+  .logo-moving > .logo-shake { animation-name: logo-shake; transform-origin: 1230px 560px; }
+  .logo-whole { animation: logo-whole 8s linear infinite both; }
+  .logo-trail { animation-name: logo-trail; }
+  .logo-moving > .logo-dashes { animation-name: logo-dashes; }
+  .logo-moving > .logo-chunk { animation-name: logo-chunk; transform-box: fill-box; transform-origin: center; }
+  .logo-moving > .logo-burst { animation-name: logo-burst; }
+  .logo-moving > .logo-ball { animation-name: logo-ball; }
+  .logo-spin { animation: logo-spin 8s linear infinite both; }
+}
+@keyframes logo-ball {
+  0%, 5% { offset-distance: 0%; opacity: 0; } 7% { opacity: 1; }
+  8% { offset-distance: 0%; animation-timing-function: cubic-bezier(.25, .5, .5, 1); }
+  18% { offset-distance: 57.6%; animation-timing-function: cubic-bezier(.5, 0, .8, .6); }
+  27% { offset-distance: 90%; animation-timing-function: cubic-bezier(.1, .7, .4, 1); }
+  35%, 93% { offset-distance: 100%; opacity: 1; } 97%, 100% { offset-distance: 100%; opacity: 0; }
+}
+/* Smaller in flight, flat for a moment at the hit, then toward the viewer. It ends the way it was drawn. */
+@keyframes logo-spin {
+  0%, 8% { transform: scale(.62) rotate(-720deg); } 26% { transform: scale(.62) rotate(-90deg); } 27% { transform: scale(.7, .5) rotate(-90deg); } 28.5% { transform: scale(.66) rotate(-80deg); }
+  35% { transform: scale(1.06) rotate(0); } 38%, 100% { transform: scale(1) rotate(0); }
+}
+@keyframes logo-trail { 0%, 8% { stroke-dashoffset: 1000; animation-timing-function: cubic-bezier(.25, .5, .5, 1); } 18% { stroke-dashoffset: 424; animation-timing-function: cubic-bezier(.5, 0, .8, .6); } 27% { stroke-dashoffset: 100; } 31%, 100% { stroke-dashoffset: 0; } }
+@keyframes logo-dashes { 0%, 93% { opacity: 1; } 97%, 99% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes logo-whole { 0%, 26.9% { opacity: 1; } 27%, 95% { opacity: 0; } 97%, 100% { opacity: 1; } }
+@keyframes logo-chunk {
+  0%, 26.9% { transform: translate(var(--from)) rotate(var(--turn)) scale(.6); opacity: 0; } 27% { transform: translate(var(--from)) rotate(var(--turn)) scale(.6); opacity: 1; animation-timing-function: cubic-bezier(.1, .8, .3, 1); }
+  34%, 93% { transform: none; opacity: 1; } 96%, 100% { transform: translate(0, 40px); opacity: 0; }
+}
+@keyframes logo-burst { 0%, 26.9% { transform: scale(.3); opacity: 0; } 27% { transform: scale(.4); opacity: 1; animation-timing-function: ease-out; } 31%, 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes logo-shake { 0%, 27% { transform: none; } 27.6% { transform: translateY(9px) rotate(.9deg); } 28.6% { transform: translateY(-4px) rotate(-.5deg); } 29.8% { transform: translateY(2px) rotate(.2deg); } 31%, 100% { transform: none; } }
 
 /* Rooms for playing with others */
 .party { margin: 0; }
